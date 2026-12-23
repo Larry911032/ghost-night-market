@@ -1,0 +1,353 @@
+// 畫面、操作、介面、存檔
+{
+  const { brief, RX, reacts, HEROES, HK, Sim, NODES, NODE, GHOST, MAPS, CARDS, SLOTN, PERKS, homeL, offer, openN, costOf, nightDef, GN, CELL, HALF } = GAME, $ = id => document.getElementById(id);
+  const fmt = n => Math.floor(n).toLocaleString('en-US'), unit = (n, d, u) => { const v = n / d; return (v < 100 ? Math.floor(v * 10) / 10 : Math.floor(v)) + u; }, short = n => n < 1e4 ? fmt(n) : n < 1e8 ? unit(n, 1e4, '萬') : n < 1e12 ? unit(n, 1e8, '億') : unit(n, 1e12, '兆'), CN = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+  const nightName = (m, i) => `${MAPS[m].short}${i < 10 ? `第${CN[i]}夜` : `加開第 ${i - 9} 夜`}`, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+  // ───── 存檔：每張地圖各自一份進度，家傳本事共用
+  const KEY = 'ghost-market-v1', newMap = m => ({ L: homeL(m), money: S && S.perks.cash ? 120 : 0, night: 0, carts: {}, cards: {}, done: false }); let S = null, gift = null;
+  const fresh = () => { S = null; return { v: 1, ver: 3, map: 0, maps: [newMap(0)], perks: {}, owed: 0, hero: 'ama', trial: null, tryn: {}, known: null, tried: {}, found: {}, cats: 0, lost: 0, fed: 0, runs: 0, secs: 0, music: true, sfx: true }; };
+  // 前兩版的存檔：過了幾張地圖照算，補發家傳本事；沒打完的那張從頭擺
+  function load(q) {
+    if (q.ver === 3) { const o = { ...fresh(), ...q }; for (const x of o.maps) if (x) x.carts = {}; return o; } const o = { ...fresh(), fed: q.fed || 0, runs: q.runs || 0, secs: q.secs || 0, music: q.music !== false, sfx: q.sfx !== false }, N = q.night || 0, done = Math.min(5, N / 10 | 0);
+    if (!done) { const L = homeL(0); for (const k in q.L || {}) if (NODE[k]) L[k] = Math.min(NODE[k].max, q.L[k]); o.maps[0] = { ...o.maps[0], L, money: q.money || 0, night: N, carts: q.carts || {} }; return o; }
+    o.maps = []; for (let i = 0; i <= Math.min(4, done); i++) o.maps.push({ L: homeL(i), money: 0, night: 0, carts: {}, cards: {}, done: i < done }); o.map = Math.min(4, done); o.owed = done; gift = done; return o;
+  }
+  S = fresh(); const M = () => S.maps[S.map], me = () => S.trial || S.hero;
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { } };
+  try { const q = JSON.parse(localStorage.getItem(KEY)); if (q && q.v === 1) S = load(q); } catch { }
+  SND.on.music = S.music; SND.on.sfx = S.sfx;
+
+  // ───── 鏡頭
+  const gl = $('gl').getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false }), cam = { x: 0, y: 0, s: 1 }; let W = 0, H = 0, D = 1, mode = 'title', sim = null, view = {};
+  if (!gl) { $('sub').textContent = '這個瀏覽器不支援 WebGL2，換 Chrome、Safari 或 Edge 試試'; $('start').hidden = true; }
+  const measure = () => ({ hw: W / 2 / cam.s, hh: H / 2 / cam.s, top: (W < 560 ? 150 : 96) / cam.s, bot: (M().L.cr_u ? 120 : 50) / cam.s });
+  function resize() {
+    W = innerWidth; H = innerHeight; D = Math.min(2, devicePixelRatio || 1); cam.s = Math.min(W, H) / 2 / 300; cam.x = W / 2; cam.y = H / 2 + (W < 560 ? 14 : 18);
+    if (mode === 'title') { if (W > H) cam.x = W * .7; else { cam.y = H * .57; } }
+    const c = $('gl'); c.width = W * D; c.height = H * D; ART.ground($('bg'), W, H, D, cam, sim ? sim.map : 0); view = measure(); if (mode === 'shop') layout();
+  }
+
+  // ───── WebGL：一次畫幾萬張小圖
+  let map, prog, U, buf; const F = 15, MAXI = 32000, data = new Float32Array(F * MAXI); let ni = 0;
+  function glInit() {
+    const at = ART.atlas(); map = at.map; const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); return o; };
+    prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, `#version 300 es
+    layout(location=0) in vec2 q;layout(location=1) in vec4 a;layout(location=2) in float r;layout(location=3) in vec4 uv;layout(location=4) in vec4 c;layout(location=5) in vec2 m;
+    uniform vec4 V;out vec2 t;out vec4 k;out vec2 n;void main(){vec2 p=q*a.zw;float s=sin(r),o=cos(r);p=vec2(p.x*o-p.y*s,p.x*s+p.y*o)+a.xy;gl_Position=vec4(p*V.xy+V.zw,0,1);t=mix(uv.xy,uv.zw,q+.5);k=c;n=m;}`));
+    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `#version 300 es
+    precision mediump float;uniform sampler2D T;in vec2 t;in vec4 k;in vec2 n;out vec4 o;void main(){vec4 x=texture(T,t);x.rgb=mix(x.rgb*k.rgb,vec3(x.a),n.y);o=vec4(x.rgb*k.a,x.a*k.a*(1.-n.x));}`));
+    gl.linkProgram(prog); gl.useProgram(prog); U = gl.getUniformLocation(prog, 'V');
+    const qb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, qb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-.5, -.5, .5, -.5, -.5, .5, .5, .5]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, data.byteLength, gl.DYNAMIC_DRAW);
+    let o = 0; [[1, 4], [2, 1], [3, 4], [4, 4], [5, 2]].forEach(([l, n]) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, F * 4, o * 4); gl.vertexAttribDivisor(l, 1); o += n; });
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, at.cv); gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  }
+  function put(k, x, y, sx = 1, sy = sx, rot = 0, r = 1, g = 1, b = 1, a = 1, add = 0, fl = 0) {
+    if (ni >= MAXI) return; const m = map[k]; if (!m) return; const o = ni++ * F; data[o] = x; data[o + 1] = y; data[o + 2] = m.w * sx; data[o + 3] = m.h * sy; data[o + 4] = rot; data[o + 5] = m.u0; data[o + 6] = m.v0; data[o + 7] = m.u1; data[o + 8] = m.v1; data[o + 9] = r; data[o + 10] = g; data[o + 11] = b; data[o + 12] = a; data[o + 13] = add; data[o + 14] = fl;
+  }
+  function flush(sx, sy) {
+    gl.viewport(0, 0, W * D, H * D); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.uniform4f(U, 2 * cam.s / W, -2 * cam.s / H, (cam.x + sx) / W * 2 - 1, 1 - (cam.y + sy) / H * 2);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, ni * F); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, ni); ni = 0;
+  }
+
+  // ───── 特效
+  let fx = [], slowT = 0, shake = 0, combo = 0, comboT = 0, hurt = 0, T = 0; const add = o => { if (fx.length < 1500) { o.t = 0; fx.push(o); } }, rnd = (a, b) => a + Math.random() * (b - a);
+  const bits = (k, x, y, n, v, o = {}) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = v * rnd(.4, 1); add({ k, x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - v * .5, g: 420, d: rnd(.35, .7), sc: o.sc || 1, rot: Math.random() * 6, vr: rnd(-9, 9), ...o }); } };
+  function events() {
+    const n = sim.ev.length, lite = n > 60 ? .35 : 1;
+    for (const e of sim.ev) switch (e.e) {
+      case 'fed': combo++; if (e.big) { shake = 24; bits('joss', e.x, e.y, 90, 620, { sc: .9 }); for (let i = 0; i < 4; i++) add({ k: 'ring', x: e.x, y: e.y, dl: i * .14, d: .9, r0: .2, r1: 5, col: [1, .85, .4], add: 1 }); } comboT = 1; add({ k: e.t === 5 ? 'h5' : e.t === 2 ? 'h2' : 'h0', x: e.x, y: e.y, vx: rnd(-12, 12), vy: -70, d: e.t === 5 ? 1.8 : .55, pop: 1, sc: e.t === 5 ? 1 : e.t === 2 ? .62 : .62, top: 1 });
+        if (Math.random() < lite) bits('joss', e.x, e.y, e.t === 5 ? 40 : e.t === 2 ? 5 : 1, e.t === 5 ? 420 : 130, { sc: .7 });
+        if (Math.random() < (e.t > 1 ? .5 : .05) * lite) add({ k: ['w_full', 'w_burp', 'w_good', 'w_more'][Math.random() * 4 | 0], x: e.x, y: e.y - 20, vx: 0, vy: -42, d: .9, sc: e.t === 5 ? 1.6 : .62, word: 1, top: 1 });
+        SND.play('fed', combo); if (e.t === 5) { shake = Math.max(shake, 12); add({ k: 'ring', x: e.x, y: e.y, d: .6, r0: .2, r1: 2.6, col: [1, .85, .4], add: 1 }); SND.play('win'); } break;
+      case 'rice': if (e.h) { bits('grain', e.x, e.y, Math.min(7, 2 + e.h) * (lite < 1 ? .6 : 1), 170, { d: .4, sc: 1.2 }); SND.play('rice'); } add({ k: 'ring', x: e.x, y: e.y, d: .22, r0: e.r / 124 * .55, r1: e.r / 124, col: e.crit ? [1, .55, .3] : [1, .96, .82], add: .6, al: (e.h ? .75 : .25) * (e.g ? .5 : 1) }); if (e.crit && e.h) add({ k: 'burst', x: e.x, y: e.y, d: .18, r0: .5, r1: e.r / 42, col: [1, .6, .25], add: 1, al: .5 }); if (e.wave) { shake = Math.max(shake, 5); add({ k: 'disc', x: e.x, y: e.y, d: .4, r0: .2, r1: e.r / 124, col: [1, .95, .8], al: .7 }); add({ k: 'w_wave', x: e.x, y: e.y - 40, vx: 0, vy: -50, d: .7, sc: .8, word: 1, top: 1 }); bits('grain', e.x, e.y, 26, 420, { sc: 1.6 }); SND.play('boom'); } if (!e.g) bowl = 1; break;
+      case 'shoot': SND.play('shoot'); break;
+      case 'hit': if (Math.random() < .5 * lite) add({ k: 'puff', x: e.x, y: e.y, vx: 0, vy: 0, d: .16, r0: .2, r1: .5, col: [1, .85, .6], al: .7 }); break;
+      case 'boom': SND.play('boom'); shake = Math.max(shake, 3); add({ k: 'burst', x: e.x, y: e.y, d: .16, r0: .4, r1: e.r / 42, col: [1, .8, .4], add: 1, al: .8 }); add({ k: 'ring', x: e.x, y: e.y, d: .3, r0: .1, r1: e.r / 124, col: [1, .8, .45], add: 1 }); bits('puff', e.x, e.y, 5, 90, { g: 0, d: .4, sc: .5, col: [.95, .75, .5], al: .5 }); break;
+      case 'ice': SND.play('ice'); add({ k: 'disc', x: e.x, y: e.y, d: .55, r0: .1, r1: e.r / 124, col: [.5, .9, 1], add: .6, al: .8 }); bits('shard', e.x, e.y, 12, 260, { sc: .8, g: 200 }); break;
+      case 'zap': { SND.play('zap'); const p = e.pts; for (let i = 0; i + 3 < p.length; i += 2) { const dx = p[i + 2] - p[i], dy = p[i + 3] - p[i + 1], L = Math.hypot(dx, dy), nx = -dy / (L || 1), ny = dx / (L || 1); let ax = p[i], ay = p[i + 1]; const m = Math.max(2, Math.min(5, L / 28 | 0)); for (let j = 1; j <= m; j++) { const o = j === m ? 0 : rnd(-9, 9), bx = p[i] + dx * j / m + nx * o, by = p[i + 1] + dy * j / m + ny * o, l = Math.hypot(bx - ax, by - ay); add({ k: 'bar', x: (ax + bx) / 2, y: (ay + by) / 2, d: .16, fx: (l + 6) / 32, fy: .9, rot: Math.atan2(by - ay, bx - ax), col: [1, .75, .95], add: 1 }); ax = bx; ay = by; } add({ k: 'glow', x: p[i + 2], y: p[i + 3], d: .18, r0: .5, r1: .2, col: [1, .5, .8], add: 1 }); } break; }
+      case 'bite': SND.play('bite'); shake = Math.max(shake, e.t === 5 ? 18 : 5); hurt = 1; if (Math.random() < .5) add({ k: 'w_ouch', x: e.x * .5 + rnd(-20, 20), y: -46, vx: 0, vy: -46, d: .8, sc: .7, word: 1, top: 1 }); bits('grain', 0, -10, 8, 210); break;
+      case 'chain': if (Math.random() < .7) { add({ k: 'burst', x: e.x, y: e.y, d: .2, r0: .3, r1: e.r / 42, col: [1, .78, .35], add: .6, al: .8 }); bits('joss', e.x, e.y, 2, 170, { sc: .6 }); } SND.play('boom'); break;
+      case 'shatter': if (Math.random() < .6) { add({ k: 'disc', x: e.x, y: e.y, d: .26, r0: .1, r1: e.r / 124, col: [.6, .93, 1], add: .7 }); bits('shard', e.x, e.y, 3, 210, { sc: .7 }); } SND.play('ice'); break;
+      case 'pop': SND.play('boom'); shake = Math.max(shake, 4); for (let i = 0; i < 3; i++) add({ k: 'burst', x: e.x + rnd(-22, 22), y: e.y + rnd(-22, 22), dl: i * .05, d: .16, r0: .3, r1: 1.1, col: [1, .6, .3], add: 1 }); bits('joss', e.x, e.y, 3, 240, { col: [1, .3, .25], sc: .6 }); break;
+      case 'vroom': SND.play('vroom'); if (Math.random() < .5) add({ k: 'puff', x: e.x, y: e.y + 10, vx: 0, vy: -14, d: .4, r0: .2, r1: .7, al: .5 }); break;
+      case 'sedan': SND.play('sedan'); shake = Math.max(shake, 5); break;
+      case 'bump': bits('grain', e.x, e.y, Math.min(5, 1 + (e.n || 1) * .4) * lite, 210, { d: .3 }); if (e.n > 2) { add({ k: 'burst', x: e.x + rnd(-14, 14), y: e.y + rnd(-14, 14), d: .1, r0: .25, r1: .55 + (e.v || 0) * .35, col: [1, .9, .55], add: 1, al: .7 }); shake = Math.max(shake, 1 + (e.v || 0) * 2); } SND.play(sim.hero === 'xian' || sim.hero === 'priest' ? 'slash' : e.v > .55 ? 'thump' : 'rice'); break;
+      case 'fling': SND.play('fling'); break;
+      case 'clang': SND.play('clang'); shake = Math.max(shake, 3); add({ k: 'ring', x: e.x, y: e.y, d: .25, r0: .05, r1: .4, col: [1, .85, .5], add: 1 }); bits('shard', e.x, e.y, 5, 200, { col: [1, .8, .4], sc: .6 }); break;
+      case 'loop': { SND.play(e.h ? 'loop' : 'fling'); if (e.h > 6) slowT = .05; shake = Math.max(shake, Math.min(9, 2 + e.h * .3)); for (let i = 0; i < e.p.length; i += 4) add({ k: 'burst', x: e.p[i], y: e.p[i + 1], d: .22, r0: .2, r1: .7, col: [1, .8, .35], add: 1, al: .8 }); add({ k: 'glow', x: e.x, y: e.y, d: .35, r0: 1, r1: 3.2, col: [1, .75, .3], add: 1 }); if (e.h > 2) add({ k: 'w_loop', x: e.x, y: e.y - 20, vx: 0, vy: -44, d: .7, sc: .8, word: 1, top: 1 }); break; }
+      case 'gold': SND.play('pick'); add({ k: 'w_gold', x: 0, y: -90, vx: 0, vy: -16, d: 1.5, sc: 1.1, word: 1, top: 1 }); break;
+      case 'goldgone': add({ k: 'w_bye', x: 0, y: -90, vx: 0, vy: -16, d: 1, sc: .8, word: 1, top: 1 }); break;
+      case 'goldwin': SND.play('win'); shake = 10; bits('joss', e.x, e.y, 60, 460, { sc: .9 }); add({ k: 'w_got', x: e.x, y: e.y - 30, vx: 0, vy: -40, d: 1.1, sc: 1, word: 1, top: 1 }); add({ k: 'ring', x: e.x, y: e.y, d: .6, r0: .1, r1: 2.4, col: [1, .85, .4], add: 1 }); break;
+      case 'ready': SND.play('pick'); if ((S.tried.xian || 0) < 4) shout('魂集滿了', '按一下，放龍', 1.8); break;
+      case 'dragon': SND.play('dragon'); shake = 22; slowT = .14; add({ k: 'w_dragon', x: e.x, y: e.y - 110, vx: 0, vy: -20, d: 1.3, sc: 2, word: 1, top: 1 }); for (let i = 0; i < 4; i++) add({ k: 'ring', x: e.x, y: e.y, dl: i * .09, d: .8, r0: .1, r1: 3 + i, col: [.4, 1, .7], add: 1 }); for (let i = 0; i < 40; i++) { const a = i * .157; add({ k: 'wisp', x: e.x + Math.cos(a) * 150, y: e.y + Math.sin(a) * 120, vx: -Math.cos(a) * 240, vy: -Math.sin(a) * 200, d: .55, sc: 1, rot: a, top: 1 }); } break;
+      case 'dragonend': for (const [x, y] of e.L) { add({ k: 'burst', x, y, dl: Math.random() * .2, d: .22, r0: .3, r1: 1, col: [.45, 1, .7], add: 1 }); bits('grain', x, y, 2, 180); } SND.play('loop'); break;
+      case 'soul': add({ k: 'wisp', x: e.x + rnd(-60, 60), y: e.y + rnd(-50, 50), vx: 0, vy: -50, d: .4, sc: .7, al: .8 }); break;
+      case 'wisp': if (Math.random() < .6) add({ k: 'glow', x: e.x, y: e.y, d: .22, r0: .7, r1: .2, col: [.4, 1, .7], add: 1 }); break;
+      case 'react': { const x = e.x, nw = !S.found[x.id]; if (nw) { S.found[x.id] = 1; save(); SND.play('win'); shake = Math.max(shake, 8); shout(x.name, `發現新反應：${x.d}`, 2.8); add({ k: 'ring', x: 0, y: 0, d: .8, r0: .1, r1: 5, col: [1, .8, .35], add: 1 }); } break; }
+      case 'tide': SND.play('tide'); shoutT = 0; shout('要漲潮了', `${e.ax ? e.side > 0 ? '右' : '左' : e.side > 0 ? '下' : '上'}半邊會淹水，攤車會逃到另一邊，淹水那邊靠你了`, 2.4); break;
+      case 'respin': SND.play('gate'); shout('木馬倒轉', '鬼門改往另一邊轉', 1.8); break;
+      case 'cat': SND.play('meow'); break;
+      case 'catgot': SND.play('meow'); S.cats++; save(); bits('joss', e.x, e.y, 14, 200, { sc: .6 }); shout('貓跳上攤車', S.cats === 3 ? '他好像認得你了' : '這台今晚手腳快一倍', 2.4); break;
+      case 'cop': SND.play('siren'); shoutT = 0; shout('警察來了！', '攤車邊跑邊賣', 2); break;
+      case 'copgone': shout('走了走了', '回來擺攤', 1.4); break;
+      case 'lion': SND.play('boom'); shake = Math.max(shake, 5); break;
+      case 'spice': add({ k: 'burst', x: e.x, y: e.y, d: .2, r0: .3, r1: 1, col: [1, .35, .15], add: .8, al: .8 }); break;
+      case 'blink': for (let i = 0; i < 2; i++) add({ k: 'puff', x: e.x + rnd(-8, 8), y: e.y + rnd(-8, 8), vx: 0, vy: -20, d: .4, r0: .3, r1: .8, col: [1, .6, .5], al: .7 }); break;
+      case 'paper': bits('joss', e.x, e.y, 3, 120, { col: [1, .97, .9], sc: .7 }); if (Math.random() < .25 * lite) add({ k: 'w_boo', x: e.x, y: e.y - 16, vx: 0, vy: -34, d: .7, sc: .55, word: 1, top: 1 }); break;
+      case 'roar': SND.play('king'); shake = Math.max(shake, 9); add({ k: 'w_roar', x: e.x, y: e.y - 90, vx: 0, vy: -20, d: 1, sc: 1.2, word: 1, top: 1 }); add({ k: 'ring', x: e.x, y: e.y, d: .6, r0: .3, r1: 1.5, col: e.m === 3 ? [.5, 1, .7] : [1, .5, .4], add: 1 }); break;
+      case 'umb': bits('shard', e.x, e.y - 14, 4, 150, { col: [.95, .25, .2], sc: .7 }); break;
+      case 'king': SND.play('king'); shake = Math.max(shake, 10); break;
+      case 'cracker': SND.play('cracker'); shake = 16; for (let i = 0; i < 46; i++) { const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * 235; add({ k: 'burst', x: Math.cos(a) * d, y: Math.sin(a) * d, dl: Math.random() * .6, d: .16, r0: .2, r1: rnd(.6, 1.2), col: [1, rnd(.55, .9), .3], add: 1 }); add({ k: 'puff', x: Math.cos(a) * d, y: Math.sin(a) * d, vx: 0, vy: -30, dl: Math.random() * .6, d: 1, r0: .6, r1: 1.6, col: [.9, .8, .75], al: .4 }); } bits('joss', 0, 0, 40, 480, { col: [1, .3, .25], sc: .6 }); break;
+      case 'bell': SND.play('bell'); for (let i = 0; i < 3; i++) add({ k: 'ring', x: 0, y: 0, dl: i * .16, d: .9, r0: .2, r1: 6, col: [1, .85, .4], add: 1 }); break;
+    } sim.ev.length = 0;
+  }
+
+  // ───── 一格畫面
+  let bowl = 0; const LAN = Array.from({ length: 12 }, (_, i) => { const a = i / 12 * 6.283 + .26; return [Math.cos(a) * 246, Math.sin(a) * 240, i]; });
+  function draw(dt) {
+    const s = sim, inPlay = mode === 'play', rowsY = [];
+    const fog = s.def.rule === 'fog', see = (x, y) => { let v = 1 - (Math.hypot(x, y) - 165) / 60; const near = (a, b, d) => { const q = 1 - (Math.hypot(x - a, y - b) - d) / 55; if (q > v) v = q; }; if (s.hero === 'rider') near(s.bike.x, s.bike.y, 105); else if (s.hero === 'xian') near(s.xi.x, s.xi.y, s.dragon ? 220 : 150); else if (s.ptr.on) near(s.ptr.x, s.ptr.y, 105); for (const q of s.scoot) near(q.x, q.y, 60); for (const q of s.sedans) near(q.x, q.y, 130); if (s.gold) near(s.gold.x, s.gold.y, 50); return v > 1 ? 1 : v < .05 ? .05 : v; };
+    for (const G of s.gates) { if (s.def.flip) break; const on = s.quota > 0, p = .5 + .5 * Math.sin(T * 3 + G.x); put('glow', G.x, G.y + 10, 2.4 + p * .3, 2.4 + p * .3, 0, .3, 1, .72, on ? .5 : .12, 1); put('gate', G.x, G.y, 1, 1, 0, on ? 1 : .55, on ? 1 : .6, on ? 1 : .6); }
+    for (const c of s.carts) { put('glow', c.x, c.y + 8, 1.5, 1.1, 0, 1, .72, .35, .34, 1); if (c.k === 'stinky') put('disc', c.x, c.y, s.st.stinky.range / 124 * (1 + .02 * Math.sin(T * 5)), undefined, T * .2, .62, .85, .25, .2, 0); put('shadow', c.x, c.y + 26, 1.9, 1.5); }
+    if (s.wet) { const w = s.wet, V = 760, len = V - w.b, mid = (w.b + V) / 2 * w.side; for (let i = 0; i < 9; i++) { const o = (i - 4) * 176 + Math.sin(T + i) * 4; if (w.ax) put('sea', mid, o, len / 96, 1.86, 0, 1, 1, 1, .55); else put('sea', o, mid, 1.86, len / 96, 0, 1, 1, 1, .55); } for (let i = 0; i < 40; i++) { const p = w.b + 30 + (i * 83.7) % len, o = ((i * 131.3 + T * 14) % 1500) - 750; put('bar', w.ax ? p * w.side : o, w.ax ? o : p * w.side, 1.3, .35, 0, .8, .97, 1, .3 + .2 * Math.sin(T * 2 + i)); } for (let i = 0; i < 60; i++) { const o = (i - 30) * 25, b = (w.b + Math.sin(T * 2.4 + i * .8) * 9) * w.side; put('puff', w.ax ? b : o, w.ax ? o : b, .62, .62, 0, .9, 1, 1, .85); } }
+    if (s.tideNext) { const w = s.tideNext, q = .1 + .12 * (.5 + .5 * Math.sin(T * 9)); for (let i = 0; i < 9; i++) { const o = (i - 4) * 178; if (w.ax) put('sea', 397 * w.side, o, 7.6, 1.86, 0, 1, 1, 1, q); else put('sea', o, 397 * w.side, 1.86, 7.6, 0, 1, 1, 1, q); } }
+    for (const f of s.fires) { put('disc', f.x, f.y, f.r / 124, f.r / 150, 0, 1, .4, .12, .4 * Math.min(1, f.t)); const k = Math.min(1, f.t * 1.6); put('flame', f.x + Math.sin(f.x) * 6, f.y - 8, .62 * k, (.62 + .14 * Math.sin(T * 14 + f.x)) * k); put('flame', f.x - 10, f.y + 2, .42 * k, (.42 + .1 * Math.sin(T * 17 + f.y)) * k); }
+    if (s.def.flip) { const p = .5 + .5 * Math.sin(T * 4); put('glow', 0, 6, 2.6 + p * .4, 2.2, 0, .3, 1, .7, s.quota > 0 ? .9 : .2, 1); }
+    for (const p of s.soup) put('disc', p.x, p.y, p.r / 124, p.r / 150, 0, 1, .62, .22, .5 * Math.min(1, p.t));
+    const line = (p, al, loop) => { for (let i = 2; i < p.length; i += 2) { const dx = p[i] - p[i - 2], dy = p[i + 1] - p[i - 1], l = Math.hypot(dx, dy); put('bar', (p[i] + p[i - 2]) / 2, (p[i + 1] + p[i - 1]) / 2, (l + 8) / 32, loop ? 2 : 1.4, Math.atan2(dy, dx), 1, .72, .25, al, 1); if (i % 6 === 2) put('fu', p[i], p[i + 1] - 4, .8, .8, Math.sin(T * 5 + i) * .25, 1, 1, 1, al); } };
+    for (const l of s.lines) if (l.p.length > 3) line(l.p, Math.min(1, l.t * 1.4) * .95, l === s.stroke);
+    if (!s.def.flip) for (const G of s.gates) put('shadow', G.x, G.y + 62, 3.4, 2);
+    for (let i = 0; i < s.n; i++) { const q = s.type[i], r = GHOST[q].r; if (fog && see(s.x[i], s.y[i]) < .5) continue; put('shadow', s.x[i], s.y[i] + r * .9, r / 11, r / 12, 0, 1, 1, 1, .8); }
+    if (s.dragon) put('sea', 0, 0, 20, 20, 0, .08, .1, .14, .5 * Math.min(1, s.dragon.w * 4, s.dragon.t * 2)); if (s.hero === 'xian' && !s.dragon) { const X = s.xi, R = s.soulR(); put('disc', X.x, X.y, R / 124, undefined, T, .35, 1, .72, .16 + .16 * X.q, .5); put('ring', X.x, X.y, R / 124, undefined, 0, .5, 1, .8, .5 + .4 * X.q, 1); }
+    // 依高低排好，前面的蓋住後面的
+    const things = s.carts.map(c => [c.y, c]); things.push([4, 'table']); things.sort((a, b) => a[0] - b[0]); let ti = 0;
+    const thing = ([, c]) => { if (c === 'table') { const f = s.table / s.tableMax, lv = f > .66 ? 3 : f > .33 ? 2 : f > 0 ? 1 : 0, k = 1 + hurt * .08 * Math.sin(T * 60); put('glow', 0, -18, 2.1, 1.7, 0, 1, .75, .35, .5, 1); put('table' + lv, 0, -4, .8 * k, .8 / k, 0, 1, 1, 1, 1, 0, hurt * .4); } else { const k = c.kick * .13; { const w = c.wet ? .55 : 1, z = .86 * (1 + .15 * (c.n - 1)), g = c.go ? Math.sin(T * 22 + c.a) : 0; put('c_' + c.k, c.x, c.y - 6 - (z - .86) * 30 + (s.cop ? -Math.abs(Math.sin(T * 13 + c.a)) * 7 : -Math.abs(g) * 1.6), z * (1 + k), z * (1 - k), s.cop ? Math.sin(T * 14) * .06 : g * .025, w, w * 1.05, w * 1.25); for (let i = 1; i < c.n; i++) put('burst', c.x - (c.n - 2) * 6 + (i - 1) * 12, c.y + 32 + (z - .86) * 26, .13, undefined, 0, 1, .85, .3); if (c.cat) put('cat', c.x + 14, c.y - 44 + Math.sin(T * 5) * 1.5, .62); } } };
+    const PAL = [[.86, 1, .95], [.8, .93, 1], [.93, 1, .86], [1, .93, .97], [.84, .96, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1]], KK = 'g5' + s.map, G1 = ART.THEME[s.map].glow;
+    s.grid();
+    for (let cy = 0; cy < GN; cy++) {
+      const yy = cy * CELL - HALF; while (ti < things.length && things[ti][0] < yy) thing(things[ti++]);
+      for (let cx = 0, o = cy * GN; cx < GN; cx++) for (let i = s.head[o + cx]; i >= 0; i = s.next[i]) {
+        const q = s.type[i], f = Math.max(0, Math.min(1, 1 - s.hp[i] / s.mhp[i])), fz = s.stun[i] > 0, b = Math.sin(T * (q === 5 ? 3 : 7) + s.ph[i]), p = PAL[q], big = s.big[i], k = big ? 1 : .62, dive = q === 6 && s.hid(i);
+        const w = k * (1 + f * .42) * (1 + (fz ? 0 : b * .05)) * (s.x[i] > 0 ? 1 : -1), h = k * (1 + f * .1) * (1 - (fz ? 0 : b * .05));
+        let r = p[0] + (1 - p[0]) * f, g = p[1] - .1 * f, bl = p[2] - .42 * f; if (fz) { r = .52; g = .84; bl = 1; } else if (s.burnT[i] > 0) { g *= .78; bl *= .66; } if (q === 8 && s.shield[i]) { r *= .78; g *= .7; bl *= .62; }
+        put(q === 5 ? KK : 'g' + q, s.x[i], s.y[i] - (q === 5 ? big ? 46 : 20 : 4) + (fz ? 0 : b * 1.6), w, h, fz ? 0 : Math.sin(T * 5 + s.ph[i]) * .07, r, g, bl, (dive ? .28 : .97) * (fog ? see(s.x[i], s.y[i]) : 1), 0, Math.max(0, s.flash[i]) * (q === 5 ? .2 : .55));
+      }
+    }
+    while (ti < things.length) thing(things[ti++]);
+    for (const p of s.shots) { if (p.k) put('pearl', p.x, p.y, .8); else { put('glow', p.x, p.y, .34, .34, 0, 1, .5, .2, .7, 1); put('sausage', p.x, p.y, .8, .8, p.a); } }
+    for (const l of s.lobs) { const k = l.t / l.T, x = l.x0 + (l.x1 - l.x0) * k, y = l.y0 + (l.y1 - l.y0) * k; put('shadow', x, y, 1.1); put('cutlet', x, y - Math.sin(k * 3.14) * 95, .75 + Math.sin(k * 3.14) * .35, undefined, l.t * 13); }
+    for (const top of [0, 1]) for (const f of fx) { if ((f.top || 0) !== top) continue; if (f.dl > 0) continue; const k = f.t / f.d, c = f.col || [1, 1, 1], q = f.r1 != null ? f.r0 + (f.r1 - f.r0) * (1 - (1 - k) * (1 - k)) : f.sc || 1; let al = (f.al || 1) * (k > .55 ? (1 - k) / .45 : 1), sx = q, sy = q; if (f.pop) { const e = 1 + .3 * Math.sin(Math.min(1, k * 2.2) * 3.14); sx = q * e; sy = q * e; } if (f.word) { const e = Math.min(1, k * 7) * (1 + .25 * Math.max(0, 1 - k * 5)); sx = sy = q * e; } if (f.fx) { sx = f.fx; sy = f.fy * (1 - k); } put(f.k, f.x, f.y, sx, sy, f.rot || 0, c[0], c[1], c[2], al, f.add || 0); }
+    for (const q of s.scoot) { const dn = Math.cos(q.a + 1.57) > 0 ? 1 : -1; put('glow', q.x, q.y, .7, .5, 0, 1, .8, .4, .5, 1); put('shadow', q.x, q.y + 18, 1.6, 1.2); put('scooter', q.x, q.y - 6 + Math.sin(T * 40) * .8, .95 * dn, .95); }
+    for (const q of s.sedans) { put('glow', q.x, q.y, 3, 2.4, 0, 1, .7, .3, .7, 1); put('shadow', q.x, q.y + 38, 4, 2.4); put('sedan', q.x, q.y - 14 + Math.sin(T * 22) * 5, 1.1, undefined, Math.sin(T * 11) * .1); if (Math.random() < .7) add({ k: 'joss', x: q.x, y: q.y, vx: rnd(-90, 90), vy: rnd(-160, -40), g: 420, d: .7, sc: .7, vr: 5 }); }
+    for (const q of s.lions) { const k = CARDS.lion.r[s.c('lion')] / 30; put('shadow', q.x, q.y + 22 * k, 2 * k, 1.5 * k); put('lion', q.x, q.y - 4, .95 * k, undefined, q.rot); if (Math.random() < .5) add({ k: 'puff', x: q.x, y: q.y + 16, vx: 0, vy: -10, d: .4, r0: .3, r1: .8, col: [.85, .8, .7], al: .5 }); }
+    if (s.bless) { put('glow', 74, 6, 1.4, 1.6, 0, 1, .8, .4, .6, 1); put('oldman', 74, 4 + Math.sin(T * 2) * 1.5, .9); }
+    if (s.cat) { const c = s.cat; put('shadow', c.x, c.y + 20, 1.9, 1.4); put('catrun', c.x, c.y + Math.sin(T * 12) * 2, 1.05 * c.d, 1.05, Math.sin(T * 12) * .05); for (let i = 0; i < 4; i++) if (c.love > i * .25) put('glow', c.x - 15 + i * 10, c.y - 34, .16, .16, 0, 1, .4, .5, 1, 1); }
+    if (s.cop) { const p = s.cop, x = Math.cos(p.a) * 190, y = Math.sin(p.a) * 185, on = Math.sin(T * 16) > 0; put('glow', x, y - 10, 2.6, 2.6, 0, on ? 1 : .25, .25, on ? .2 : 1, 1, 1); put('shadow', x, y + 26, 2, 1.6); put('cop', x, y - 6, 1.1 * (Math.sin(p.a) > 0 ? -1 : 1), 1.1); }
+    for (const c of s.cats) { put('shadow', c.x, c.y + 14, 1.4, 1); put('catrun', c.x, c.y - (c.hop || 0) * 9 + Math.sin(T * 14 + c.x * .1) * 1.4, .74 * c.f, .74, -(c.hop || 0) * .2 * c.f); }
+    if (fog) for (let i = 0; i < 34; i++) { const a = i * 2.4 + T * .03 * (i % 2 ? 1 : -1), d = 235 + (i * 47) % 330, x = Math.cos(a) * d * 1.1, y = Math.sin(a) * d; put('puff', x, y, 4.2, 3, a, .74, .78, .84, .2 * (1 - see(x, y))); }
+    if (s.hero === 'xian') {
+      const X = s.xi, D = s.dragon, tint = [1, 1, 1], dv = s.rx.h_fire ? '_f' : s.rx.h_ice ? '_i' : '', dv2 = s.rx.h_fire && s.rx.h_ice ? '_i' : dv, gl = s.rx.h_fire ? [1, .4, .15] : s.rx.h_ice ? [.3, .65, 1] : [.25, 1, .65];
+      if (D) {
+        const L = s.body(), al = Math.min(1, D.t * 2.5); for (let i = L.length - 1; i >= 0; i--) { const [x, y, a] = L[i], z = 1.1 * (1 - .62 * i / 26) * (1 + .05 * Math.sin(T * 12 - i)), f = Math.cos(a) < 0 ? -1 : 1; put('glow', x, y, 1.15 * z, undefined, 0, ...gl, .5 * al, 1); if (i === L.length - 1 && i > 6) put('dtail' + dv2, x, y, z * 1.5, z * 1.5 * f, a, ...tint, al); else put('dseg' + (i % 2 ? dv2 : dv), x, y, z, z * f, a, ...tint, al); }
+        const f = Math.cos(D.a) < 0 ? -1 : 1, z = 1.22 * Math.min(1, .3 + D.w * 3); put('glow', D.x, D.y, 3.4, undefined, 0, ...gl, .85 * al, 1); put('dhead' + dv, D.x, D.y, z, z * f, D.a, ...tint, al); put('xianb', D.x - Math.cos(D.a) * 34, D.y - Math.sin(D.a) * 34 - 48 + Math.sin(T * 9) * 2, .74 * f, .74, 0, 1, 1, 1, al); for (let i = 0; i < 2; i++) add({ k: 'glow', x: D.x + rnd(-24, 24), y: D.y + rnd(-24, 24), vx: rnd(-70, 70), vy: rnd(-90, 20), d: .5, r0: .3, r1: .05, col: gl, add: 1 });
+      } else {
+        const R = s.soulR(), n = Math.round(X.q * 26); put('shadow', X.x, X.y + 44, 2.2, 1.6); for (let i = 0; i < n; i++) { const a = T * (2.6 + i % 3 * .5) + i * 2.4, q = R * (.42 + .56 * ((i * 7 % 10) / 10)); put('wisp', X.x + Math.cos(a) * q, X.y + Math.sin(a) * q * .8, .62 + .15 * Math.sin(T * 9 + i), undefined, a + 1.57, 1, 1, 1, .95, .6); }
+        put('glow', X.x, X.y, 1.7 + X.q, undefined, 0, .3, 1, .7, .55 + .3 * X.q * (1 + Math.sin(T * 10)) / 2, 1); put('xianb', X.x, X.y - 12 + Math.sin(T * 3) * 4, .78 * X.f, .78, Math.max(-.25, Math.min(.25, X.vx / 1600))); if (X.q >= 1) { put('ring', X.x, X.y, .5 + .06 * Math.sin(T * 10), undefined, 0, 1, .85, .35, 1, 1); put('dhead' + dv, X.x + 4, X.y - 76 + Math.sin(T * 6) * 3, .42, undefined, 0, ...tint); }
+      }
+      for (const b of s.bolts) { const k = b.t / b.T, x = b.x + (b.tx - b.x) * k, y = b.y + (b.ty - b.y) * k - Math.sin(k * 3.14) * 46; put('glow', x, y, .5, undefined, 0, .3, 1, .7, .8, 1); put('wisp', x, y, .85, undefined, Math.atan2(b.ty - b.y, b.tx - b.x) + 1.57, 1, 1, 1, 1, .5); }
+    }
+    for (const h of s.hands) put('granny', h.x, h.y - 26 + Math.sin(T * 6 + h.x) * 3, .8);
+    for (const [x, y, i] of LAN) { const w = Math.sin(T * 1.4 + i) * .09; put('glow', x, y, .9, .9, 0, ...G1, .5, 1); put('lantern', x + w * 20, y, .62, .62, w); }
+    for (const w of s.woks) { const v = Math.hypot(w.vx, w.vy) || 1; for (let i = 1; i < 5; i++) put('glow', w.x - w.vx / v * i * 17, w.y - 6 - w.vy / v * i * 17, .8 - i * .13, undefined, 0, 1, .5, .15, .6 - i * .11, 1); put('shadow', w.x, w.y + 24, 2.4, 1.8); put('ringpan', w.x, w.y - 6, s.st.rice.r / 46, undefined, w.rot); }
+    if (s.hero === 'rider') {
+      const b = s.bike, f = b.f || 1, sp = Math.hypot(b.vx, b.vy), h = b.heat || 0, R = s.bikeR(); put('disc', b.x, b.y, R / 124, undefined, 0, 1, .75, .35, .12 + .14 * h); put('ring', b.x, b.y, R / 124, undefined, 0, 1, .95 - .3 * h, .8 - .5 * h, .75);
+      if (sp > 200) for (let i = 1; i < 6; i++) { const k = i * Math.min(22, sp * .016), x = b.x - b.vx / sp * k, y = b.y - b.vy / sp * k; put('glow', x, y, .8 - i * .1, undefined, 0, 1, .55 - .25 * h, .15, (.55 - i * .08) * (.4 + h * .6), 1); if (h > .7 && i % 2) put('flame', x, y + 6, .6 - i * .06, undefined, Math.atan2(b.vy, b.vx) - 1.57); }
+      put('shadow', b.x, b.y + 21, 2, 1.5); put('hbike', b.x, b.y - 6, 1.1 * f * (1 + Math.min(.18, sp / 6000)), 1.1 * (1 - Math.min(.12, sp / 9000)), Math.max(-.45, Math.min(.45, b.vy / 1500)) * f - .16 * h * f);
+    }
+    else if (s.hero === 'cat') { if (inPlay && s.ptr.on) { const R = s.st.rice.r * 1.1; put('disc', s.ptr.x, s.ptr.y, R / 124, undefined, 0, 1, .8, .5, .1); put('ring', s.ptr.x, s.ptr.y, R / 124, undefined, 0, 1, .8, .5, .7); } }
+    else if (s.hero === 'xian') { }
+    else if (s.hero !== 'ama') put(s.hero, -64, 34, .95, .95, Math.sin(T * 3) * .05);
+    if (s.gold) { const g = s.gold; put('glow', g.x, g.y, 2.2 + .3 * Math.sin(T * 9), undefined, 0, 1, .8, .25, .9, 1); put('shadow', g.x, g.y + 28, 2, 1.5); put('g10', g.x, g.y + Math.sin(T * 12) * 5, .95 * (Math.cos(g.a) * g.d > 0 ? 1 : -1), .95, Math.sin(T * 9) * .1, 1, 1, 1, 1, 0, g.flash * .6); for (let i = 0; i < 6; i++) put('bar', g.x - 17 + i * 7, g.y - 46, .2, .7, 0, 1, i / 6 < g.hp ? .85 : .2, i / 6 < g.hp ? .3 : .2, i / 6 < g.hp ? 1 : .5); if (Math.random() < .3) add({ k: 'joss', x: g.x, y: g.y, vx: rnd(-40, 40), vy: -60, g: 300, d: .6, sc: .5, vr: 4 }); }
+    if (inPlay && s.ptr.on) {
+      const R = s.st.rice.r, P = s.ptr, wait = Math.max(0, s.riceCd);
+      if (s.hero === 'ama') { put('disc', P.x, P.y, R / 124, undefined, 0, 1, .93, .7, .13); put('ring', P.x, P.y, R / 124, undefined, 0, 1, .95, .8, .75); put('bowl', P.x, P.y - bowl * 7, .95, .95 - bowl * .1, Math.sin(T * 20) * .16 * bowl); }
+      else if (s.hero === 'chef') {
+        const f = 1 - wait / s.wokCd, ox = -64, oy = 34, a = Math.atan2(P.y - oy, P.x - ox); let x = ox + Math.cos(a) * 40, y = oy + Math.sin(a) * 40, vx = Math.cos(a), vy = Math.sin(a); const X = Math.min(720, view.hw - 22), Y0 = -Math.min(720, view.hh - (view.top || 60) * .6), Y1 = Math.min(720, view.hh - 30);
+        for (let i = 0, b = 0; i < 46 && b < 2; i++) { x += vx * 24; y += vy * 24; if (Math.abs(x) > X) { x = Math.sign(x) * X; vx *= -1; b++; } if (y < Y0 || y > Y1) { y = y < Y0 ? Y0 : Y1; vy *= -1; b++; } put('grain', x, y, b ? 1 : 1.5, undefined, Math.atan2(vy, vx), 1, .85, .4, (b ? .35 : .85) * (1 - i / 60)); }
+        put('ring', P.x, P.y, R * .85 / 124, undefined, 0, 1, .95, .8, .35 + .4 * f); put('ringpan', P.x, P.y, .3 + .14 * f, undefined, T * 2, 1, 1, 1, f >= 1 ? 1 : .45);
+      }
+      else if (s.hero === 'priest') { const q = s.ink / s.inkMax; put('ring', P.x, P.y, R * .5 / 124, undefined, 0, 1, .85, .4, .8); put('fu', P.x + 8, P.y - 20, 1.1, undefined, .3 + (s.stroke ? Math.sin(T * 30) * .1 : 0), 1, 1, 1, q > .06 ? 1 : .4); for (let i = 0; i < 8; i++) put('bar', P.x - 28 + i * 8, P.y + R * .5 + 12, .22, .7, 0, 1, i / 8 < q ? .8 : .25, i / 8 < q ? .25 : .2, i / 8 < q ? 1 : .4); }
+    }
+    const m = calm ? 0 : shake, ox = rnd(-m, m), oy = rnd(-m, m); flush(ox, oy); $('bg').style.transform = m > .5 ? `translate(${ox}px,${oy}px) scale(1.02)` : '';
+    bowl = Math.max(0, bowl - dt * 9); shake = Math.max(0, shake - dt * 34); hurt = Math.max(0, hurt - dt * 3.5); if ((comboT -= dt) < 0) combo = 0;
+    let w = 0; for (const f of fx) { if (f.dl > 0) { f.dl -= dt; fx[w++] = f; continue; } f.t += dt; if (f.t >= f.d) continue; if (f.vx != null) { f.x += f.vx * dt; f.y += f.vy * dt; if (f.g) f.vy += f.g * dt; f.rot = (f.rot || 0) + (f.vr || 0) * dt; } fx[w++] = f; } fx.length = w;
+  }
+
+  // ───── 主迴圈
+  let prev = 0, paused = false, endT = 0;
+  function frame(t) {
+    requestAnimationFrame(frame); const dt = Math.min(.05, (t - prev) / 1000 || 0); prev = t; if (mode === 'shop' || !sim) return; if (paused || choosing) return; T += dt; if (reading) { draw(dt); hud(); return; }
+    let slow = 1; if (slowT > 0) { slowT -= dt; slow = .12; } if (mode === 'play' && sim.over) { slow = 0; endT -= dt; if (endT <= 0) { finish(); return; } }
+    { const d = dt * slow, n = Math.max(1, Math.ceil(d * 60 - .2)); if (d > 0) for (let i = 0; i < n && !sim.choice; i++) { if (mode === 'title') attract(); sim.step(d / n); } }
+    if (mode === 'play' && sim.choice) { choose(); }
+    if (mode === 'play' && sim.over && !endT) { endT = 1.5; $('cardn').textContent = sim.over === 'win' ? '全部餵飽！' : '供桌被吃光了'; $('cardt').hidden = true; $('card').hidden = false; SND.play(sim.over); if (sim.over === 'win') for (let i = 0; i < 3; i++) add({ k: 'ring', x: 0, y: 0, dl: i * .12, d: .8, r0: .1, r1: 5, col: [1, .85, .4], add: 1 }); }
+    events(); draw(dt); if (mode === 'play') { hud(); if (shoutT > 0 && (shoutT -= dt) <= 0) { $('shout').hidden = true; const q = shoutQ.shift(); if (q) shout(...q); } }
+  }
+  function attract() { // 標題畫面自己玩給你看
+    sim.table = sim.tableMax; if (sim.over || sim.t > 30) demo(); sim.choice = null; sim.picks = 99; const i = sim.target(0, 0, 300); if (i >= 0) { sim.ptr.on = true; sim.ptr.x += (sim.x[i] - sim.ptr.x) * .1; sim.ptr.y += (sim.y[i] - sim.ptr.y) * .1; }
+  }
+  function demo() { sim = new Sim({ rice_d: 3, sa_d: 4, sa_n: 2, tea_u: 1, tea_d: 3, cu_u: 1, st_u: 1, sq_u: 1, sa_u: 1, tb_h: 5, rice_s: 2 }, 0, 5, view, null, { scooter: 3 }); sim.t = 9; fx = []; }
+
+  const hc = {}, set = (id, v) => { if (hc[id] !== v) { hc[id] = v; $(id).textContent = v; } };
+  function hud() {
+    const s = sim, L = s.left(); set('left', fmt(L)); set('monv', short(M().money + s.earned)); set('tbv', W < 560 ? fmt(Math.ceil(s.table)) : `${Math.ceil(s.table)} / ${s.tableMax}`); $('tbb').style.transform = `scaleX(${s.table / s.tableMax})`; $('prg').style.transform = `scaleX(${L / s.def.n})`; $('hurt').style.opacity = hurt * .7; if (!s.over) $('card').hidden = true; SND.heat(Math.min(1, s.n / 260 + (s.def.king ? .2 : 0)));
+    { const more = s.picks < s.pickN; $('xp').hidden = !more; if (more) { const fed = s.def.n - L, a = s.picks ? s.pickAt(0) : 0, b = s.pickAt(s.picks); $('xpb').style.transform = `scaleX(${Math.max(0, Math.min(1, (fed - a) / (b - a)))})`; set('xpt', `再餵 ${fmt(Math.max(1, Math.ceil(b - fed)))} 隻選絕活`); } }
+    { const px = cam.x + s.ptr.x * cam.s, py = cam.y + s.ptr.y * cam.s; $('sk').classList.toggle('fade', s.ptr.on && py > H - 150 && Math.abs(px - W / 2) < 210); }
+    let bi = -1; for (let i = 0; i < s.n; i++) if (s.type[i] === 5 && (bi < 0 || s.big[i] > s.big[bi])) bi = i; $('boss').hidden = bi < 0; if (bi >= 0) { set('bosn', s.big[bi] ? MAPS[s.map].boss : '鬼王'); $('bosb').style.transform = `scaleX(${Math.max(0, s.hp[bi] / s.mhp[bi])})`; }
+    { const b = $('sk_dragon'); if (b) { const q = s.dragon ? 0 : s.xi.q; b.lastChild.style.transform = `scaleY(${1 - q})`; b.classList.toggle('cool', q < 1); b.classList.toggle('hot', q >= 1); } }
+    for (const k of ['cracker', 'bell']) { const b = $('sk_' + k); if (!b) continue; const r = s.cd[k] / s.st[k].cd; b.lastChild.style.transform = `scaleY(${r})`; b.classList.toggle('cool', r > 0); }
+  }
+
+  // ───── 三選一
+  let choosing = false; const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+  const pips = n => { const p = el('div', 'pips'); for (let i = 0; i < 5; i++) p.append(el('i', i < n ? 'on' : '')); return p; };
+  function strip(box, cards) { box.textContent = ''; const h = Object.keys(cards); for (let i = 0; i < SLOTN; i++) { const k = h[i], b = el('div', 'hv' + (k ? cards[k] === 5 ? ' maxed' : '' : ' no')); if (k) { b.title = `${cards[k] === 5 ? CARDS[k].evo : CARDS[k].name}，第 ${cards[k]} 級`; b.append(ART.iconCanvas(CARDS[k].icon, 34), pips(cards[k])); } box.append(b); } }
+  function deal(title, list, foot) { const box = $('cards'); box.textContent = ''; $('pickh').textContent = title; for (const b of list) box.append(b); $('reroll').hidden = !foot; box.classList.remove('six', 'two'); $('pick').hidden = false; SND.play('pick'); }
+  function cardOf(k, have, cb) {
+    const c = CARDS[k], n = have[k] || 0, top = n === 4, b = el('button', 'cd' + (top ? ' t2' : n ? ' t1' : '')); b.append(ART.iconCanvas(c.icon, 64), el('b', '', top ? c.evo : c.name), pips(n + 1), el('span', '', c.lv[n]), el('i', '', top ? '第 5 級，變招！' : n ? `第 ${n} 級 → 第 ${n + 1} 級` : '新絕活'));
+    if (!n) { const now = reacts(have, me()).length, x = reacts({ ...have, [k]: 1 }, me()).slice(0), old = new Set(reacts(have, me()).map(q => q.id)), nw = x.filter(q => !old.has(q.id)); void now; if (nw.length) { const q = nw[0], o = q.a === k ? q.b : q.a, who = o[0] === '@' ? HEROES[o.slice(1)].name : CARDS[o].name; b.append(el('u', '', S.found[q.id] ? `和${who} → ${q.name}` : `和${who}湊在一起，好像會怎樣…`)); } } b.onclick = cb; return b;
+  }
+  function choose() { choosing = true; drag = null; sim.hold = false; $('gl').style.cursor = ''; deal(sim.lucky ? '財神鬼送的絕活' : '選一個絕活', sim.choice.map(k => cardOf(k, sim.cards, () => take(k))), !sim.rolled); }
+  function take(k) { if (!choosing) return; choosing = false; $('pick').hidden = true; const lv = (sim.cards[k] || 0) + 1; sim.take(k); resync(); strip($('have'), sim.cards); SND.play(lv === 5 ? 'win' : 'buy'); if (sim.ptr.on) $('gl').style.cursor = 'none'; add({ k: 'ring', x: 0, y: 0, d: .6, r0: .2, r1: lv === 5 ? 6 : 3, col: [1, .85, .4], add: 1 }); }
+  $('reroll').onclick = () => { if (!choosing || !sim || sim.rolled) return; sim.rolled = true; sim.choice = sim.offer(); choose(); };
+
+  // 橫幅：發現反應、漲潮、有人來了
+  let reading = false, readT = 0; function showBrief(m, i) {
+    const b = brief(m, i), box = $('brows'); $('btitle').textContent = nightName(m, i); $('bsub').textContent = `${fmt(b.n)} 隻鬼，${b.flip ? '從供桌底下冒出來' : `${b.gates} 個鬼門`}`; box.textContent = ''; for (const [ic, t, x] of [...b.rows, [HEROES[me()].icon, `你是${HEROES[me()].name}`, HEROES[me()].how + '。']]) { const d = el('div'); d.append(ART.iconCanvas(ic, 60)); const q = el('div'); q.append(el('b', '', t), el('p', '', x)); d.append(q); box.append(d); } $('brief').hidden = false; reading = true; $('gl').style.cursor = '';
+  }
+  const startNight = () => { if (!reading) return; reading = false; $('brief').hidden = true; $('gl').style.cursor = 'none'; SND.play('gate'); resync(); }; $('bgo').onclick = startNight; $('brief').onclick = startNight;
+  let shoutT = 0, shoutQ = []; function shout(a, b, t) { if (mode !== 'play') return; if (shoutT > 0) { shoutQ.push([a, b, t]); return; } $('shb').textContent = a; $('shs').textContent = b; const e = $('shout'); e.hidden = true; void e.offsetWidth; e.hidden = false; shoutT = t; }
+
+  // ───── 開市／收攤
+  const show = id => { for (const k of ['title', 'hud', 'shop', 'pause', 'end', 'pick', 'map', 'brief']) $(k).hidden = k !== id; choosing = false; reading = false; };
+  function open() {
+    const m = M(), N = m.night; mode = 'play'; show('hud'); W = innerWidth; H = innerHeight; cam.s = Math.min(W, H) / 600; view = measure(); fx = []; endT = 0; drag = null; for (const k in hc) delete hc[k]; sim = new Sim(m.L, S.map, N, view, m.carts, m.cards, S.perks, me(), { special: N > 0 && N < 10 && Math.random() < .42 ? Math.random() < .5 || N < 2 ? 'cat' : 'cop' : '', bless: S.lost >= 2 }); shoutT = 0; shoutQ = []; $('shout').hidden = true; resize(); sim.ptr.on = false; $('gl').style.cursor = 'none'; SND.place(S.map); strip($('have'), sim.cards);
+    $('ngt').textContent = nightName(S.map, N); $('cardn').textContent = nightName(S.map, N); $('cardt').hidden = false; S.tried[me()] = (S.tried[me()] || 0) + 1; $('cardt').textContent = sim.def.tip; $('card').hidden = true; if (sim.bless) { S.lost = 0; shout('土地公看不下去了', '今晚多幫你備了菜', 3); } showBrief(S.map, N);
+    const sk = $('sk'); sk.textContent = ''; for (const [k, n, key] of [['cracker', '鞭炮', 1], ['bell', '搖鈴', 2]]) if (sim.st[k]) { const b = el('button'); b.id = 'sk_' + k; b.title = `按 ${key}`; b.append(ART.iconCanvas(k, 38), n, el('i')); b.onclick = () => sim.skill(k) || SND.play('no'); sk.append(b); }
+    if (me() === 'xian') { const b = el('button'); b.id = 'sk_dragon'; b.title = '按空白鍵'; b.append(ART.iconCanvas('dragon', 38), '放龍', el('i')); b.onclick = () => sim.summon() || SND.play('no'); sk.append(b); }
+  }
+  let last = null;
+  function finish(quit) {
+    const s = sim, m = M(), win = s.over === 'win', earn = Math.floor(s.earned); m.money += earn; S.fed += s.fed; S.runs++; S.secs += Math.max(0, s.t); last = { win, earn, fed: s.fed, quit }; $('gl').style.cursor = '';
+    S.lost = win ? 0 : quit ? S.lost : S.lost + 1; if (S.trial) { S.tryn[S.trial] = 1; S.trial = null; } let clear = false; if (S.cats >= 3) S.catin = true; if (win) { m.night++; m.cards = s.cards; if (m.night === 10 && !m.done) { m.done = clear = true; S.owed = Math.min(5, S.owed + 1); if (S.map < 4 && !S.maps[S.map + 1]) S.maps.push(null); } } save(); shop(clear); if (clear) mapEnd();
+  }
+  function mapEnd() {
+    const n = MAPS[S.map + 1]; $('end').hidden = false; $('endh').textContent = n ? `${MAPS[S.map].name}打烊` : '鬼門真的關了'; $('endn').textContent = short(S.fed) + ' 隻'; $('endt').textContent = n ? '天亮了，滿地都是空碗。到今天為止，你一共餵飽' : '五條街都走完了，最後一個餓鬼打了個飽嗝。你一共餵飽';
+    $('endp').textContent = n ? `學一個家傳本事，帶著它去${n.name}重新擺攤。${n.desc}` : `開市 ${S.runs} 次，營業 ${Math.round(S.secs / 60)} 分鐘。每張地圖都可以加開，或從頭再來一次。`; $('more').textContent = '選家傳本事';
+  }
+  // 家傳本事：欠幾個就連續選幾個
+  function perks(then) {
+    const left = Object.keys(PERKS).filter(k => !S.perks[k]); if (S.owed <= 0 || !left.length) { S.owed = 0; $('pick').hidden = true; then(); return; }
+    deal(S.owed > 1 ? `選一個家傳本事（還有 ${S.owed} 個）` : '選一個家傳本事', left.sort(() => Math.random() - .5).slice(0, 3).map(k => { const p = PERKS[k], b = el('button', 'cd t2'); b.append(ART.iconCanvas(p.icon, 64), el('b', '', p.name), el('span', '', p.d), el('i', '', '永久')); b.onclick = () => { S.perks[k] = 1; S.owed--; SND.play('buy'); save(); perks(then); }; return b; }), false);
+  }
+  function travel(i, again) { S.map = i; const o = S.maps[i]; if (!o || again || (!o.night && Object.keys(o.L).length === 1)) { const d = S.maps[i] && S.maps[i].done; S.maps[i] = { ...newMap(i), done: !!d }; } last = null; sel = null; save(); const m = M(); shop(S.perks.first && !m.night && !Object.keys(m.cards).length); if (S.perks.first && !m.night && !Object.keys(m.cards).length) deal('開門紅：先選一個絕活', offer({}).map(k => cardOf(k, {}, () => { m.cards[k] = 1; $('pick').hidden = true; SND.play('buy'); save(); shop(); })), false); }
+
+  // ───── 角色
+  const cleared = () => S.maps.filter(x => x && x.done).length, got = k => S.all || ({ ama: 1, rider: S.maps.some(x => x && (x.done || x.night >= 5)), priest: cleared() >= 1, chef: cleared() >= 2, cat: S.catin, xian: cleared() >= 3 })[k];
+  const setHero = (k, trial) => { if (trial) S.trial = k; else { S.hero = k; S.trial = null; } save(); $('pick').hidden = true; SND.play('buy'); shop(true); };
+  function heroCard(k, cb, foot) {
+    const h = HEROES[k], ok = got(k), tr = !ok && !S.tryn[k], hide = !ok && k === 'cat', b = el('button', 'cd row' + (k === me() ? ' t2' : '') + (ok ? '' : ' off')), pw = el('div', 'pips'); for (let i = 0; i < 6; i++) pw.append(el('i', i < h.lv ? 'on' : '')); b.append(ART.iconCanvas(hide ? 'granny' : h.icon, 64), el('b', '', hide ? '？？？' : h.name), pw, el('span', '', ok || tr && !hide ? h.d : `解鎖：${hide ? '對路過的客人好一點' : h.need}`));
+    b.append(el('i', '', foot || (ok ? k === me() ? '現在上場' : '換他上場' : k === S.trial ? '今晚試玩' : tr && !hide ? `試玩一夜（解鎖：${h.need}）` : '還沒解鎖'))); if (hide) b.querySelector('canvas').style.filter = 'brightness(0) opacity(.35)'; b.disabled = !ok && (!tr || hide); b.onclick = cb || (() => setHero(k, !ok)); return b;
+  }
+  function heroes() { deal('今晚誰顧攤？', HK.map(k => heroCard(k)), false); $('cards').classList.add('six'); }
+  // 有新角色解鎖就介紹；舊存檔第一次進來先對一次帳
+  function announce() {
+    if (!S.known) { S.known = HK.filter(k => got(k) && k !== 'xian'); if (!got(S.hero)) S.hero = 'ama'; save(); if (S.runs > 3) { $('hih').textContent = '角色改成慢慢解鎖'; $('hip').textContent = `從阿嬤開始，一位比一位強，最後是鬼仙。你已經解鎖 ${S.known.length} 位，還沒解鎖的每位可以先試玩一夜。攤車也會自己開了，你專心玩角色就好。`; $('hi').hidden = false; } return; }
+    const k = HK.find(q => got(q) && !S.known.includes(q)); if (!k) return; S.known.push(k); save(); const h = HEROES[k]; SND.play('win'); deal(`新角色解鎖：${h.name}`, [heroCard(k, () => setHero(k), '馬上換他'), heroCard(me(), () => { $('pick').hidden = true; }, `先用${HEROES[me()].name}`)], false); $('cards').classList.add('two');
+  }
+  $('tohero').onclick = () => heroes();
+  const heroUI = () => { const h = HEROES[me()], b = $('tohero'); b.textContent = ''; b.append(ART.iconCanvas(h.icon, 34), el('span', '', h.name + (S.trial ? '（試玩）' : ''))); for (const id of ['rice_d', 'rice_s', 'rice_r', 'rice_c']) { const e = els[id].e, c = ART.iconCanvas(me() === 'ama' ? 'rice' : h.icon, 42); e.replaceChild(c, e.querySelector('canvas')); } };
+
+  // ───── 升級樹
+  const U1 = 92, els = {}, pos = {}; let sel = null, px = 0, py = 0, pz = 1; const lv = n => M().L[n.id] || 0, can = n => M().money >= costOf(n.id, lv(n), S.map), isOpen = n => openN(n, M().L);
+  for (const n of NODES) { const a = -Math.PI / 2 + n.b * Math.PI * 2 / 9, c = Math.cos(a), s = Math.sin(a); pos[n.id] = [(c * n.r - s * n.s) * U1, (s * n.r + c * n.s) * U1]; }
+  let kx = 1, ky = 1; const at = n => [pos[n.id][0] * kx, pos[n.id][1] * ky];
+  function placeTree() { for (const n of NODES) { const [x, y] = at(n), [a, b] = n.p ? at(NODE[n.p]) : [0, 0], { e, l } = els[n.id]; e.style.left = x + 'px'; e.style.top = y + 'px'; l.setAttribute('x1', a); l.setAttribute('y1', b); l.setAttribute('x2', x); l.setAttribute('y2', y); } }
+  function buildTree() {
+    const pan = $('pan'), ns = 'http://www.w3.org/2000/svg', sv = document.createElementNS(ns, 'svg'); pan.append(sv);
+    for (const n of NODES) {
+      const l = document.createElementNS(ns, 'line'); l.setAttribute('stroke-width', 5); sv.append(l); const e = el('button', 'nd'), t = el('em', '', n.tag), c = el('small'); e.append(ART.iconCanvas(n.icon, 42), t, c); pan.append(e); els[n.id] = { e, c, l }; let kind = 'mouse';
+      e.addEventListener('pointerdown', q => { kind = q.pointerType; }); e.addEventListener('pointerenter', q => { if (q.pointerType === 'mouse') pick(n.id); }); e.addEventListener('focus', () => { if (e.matches(':focus-visible')) pick(n.id); });
+      e.addEventListener('click', q => { if (moved) return; if (q.detail && kind !== 'mouse' && sel !== n.id) pick(n.id); else { pick(n.id); buy(n.id); } });
+    }
+    const m = el('div', 'nd own'); m.style.cssText = 'width:84px;height:84px;margin:-42px 0 0 -42px;border-color:#fff3d6'; m.append(ART.iconCanvas('sign', 60)); pan.append(m);
+  }
+  function paint() {
+    $('cash').textContent = short(M().money); $('go').textContent = `開市：${nightName(S.map, M().night)}`;
+    for (const n of NODES) { const L = lv(n), { e, c, l } = els[n.id], op = isOpen(n), full = L >= n.max, k = op && !full && can(n); e.className = 'nd' + (!op ? ' lock' : full ? ' maxd' : k ? ' can' : L ? ' own' : '') + (sel === n.id ? ' sel' : ''); e.tabIndex = op ? 0 : -1; e.setAttribute('aria-label', op ? `${n.name}，${L}/${n.max} 級` : '尚未解鎖'); c.textContent = full ? '滿級' : short(costOf(n.id, L, S.map)); l.setAttribute('stroke', L ? '#f6c945' : op ? '#e0705a' : '#8d1a11'); }
+    const n = NODE[sel], b = $('buy'), [h, p] = $('info').children; if (!n || !isOpen(n)) { h.textContent = '想加什麼？'; p.textContent = '亮起來的都買得起。'; b.disabled = true; b.textContent = '買'; return; }
+    const L = lv(n); h.textContent = n.max > 1 ? `${n.name}　${L} / ${n.max} 級` : n.name; p.textContent = n.d; b.disabled = L >= n.max || !can(n); b.textContent = L >= n.max ? '滿級' : `買 ${short(costOf(n.id, L, S.map))}`;
+  }
+  const pick = id => { if (isOpen(NODE[id])) { sel = id; paint(); } };
+  function buy(id) { const n = NODE[id], L = lv(n); if (!isOpen(n) || L >= n.max || !can(n)) { if (isOpen(n) && L < n.max) SND.play('no'); return; } M().money -= costOf(id, L, S.map); M().L[id] = L + 1; SND.play('buy'); save(); paint(); const e = els[id].e; e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
+  $('buy').onclick = () => sel && buy(sel);
+  function layout() { const r = $('tree').getBoundingClientRect(); if (!r.width) return; const wide = r.width > r.height * 1.35; kx = wide ? Math.min(1.5, r.width / r.height * .8) : 1; ky = wide ? .86 : 1; placeTree(); pz = Math.max(.74, Math.min(1.15, Math.min(r.width / kx, r.height / ky) / (9.1 * U1))); clamp(); }
+  function clamp() { const r = $('tree').getBoundingClientRect(), m = 4.65 * U1 * pz, lx = Math.max(0, m * kx - r.width / 2), ly = Math.max(0, m * ky - r.height / 2); px = Math.max(-lx, Math.min(lx, px)); py = Math.max(-ly, Math.min(ly, py)); $('pan').style.transform = `translate(${px}px,${py}px) scale(${pz})`; }
+
+  // ───── 地圖
+  function mapView() {
+    $('map').hidden = false; const m = $('maps'); m.textContent = ''; const have = Object.keys(S.perks); $('perk').textContent = have.length ? `家傳本事：${have.map(k => PERKS[k].name).join('、')}` : '通關一張地圖，就能學一個帶著走的家傳本事。';
+    { const f = $('found'); f.textContent = ''; const n = RX.filter(x => S.found[x.id]).length, pub = RX.filter(x => x.a !== '@cat' || got('cat')); $('foundh').textContent = `絕活反應：發現 ${n} / ${pub.length}`; for (const x of pub) f.append(el('span', S.found[x.id] ? 'on' : '', S.found[x.id] ? `${x.name}：${x.a[0] === '@' ? HEROES[x.a.slice(1)].name : CARDS[x.a].name}＋${CARDS[x.b].name}` : '？？？')); }
+    MAPS.forEach((c, i) => {
+      const o = S.maps[i], lock = o === undefined, H = ART.THEME[i], a = el('article', lock ? 'lock' : ''), t = el('div'), q = el('div', 'act'); a.style.background = `linear-gradient(100deg,rgb(${H.near.map(v => v * .72 | 0)}),rgb(${H.far}))`;
+      t.append(el('h3', '', c.name), el('p', '', lock ? `先通關${MAPS[i - 1].name}` : c.desc), el('p', 'st', lock ? '' : (o && o.done ? '已通關　' : '') + (o ? o.night > 9 ? `加開第 ${o.night - 9} 夜` : `第${CN[o.night]}夜` : '還沒開始'))); a.append(ART.iconCanvas('g5' + i, 76), t, q);
+      if (!lock) { const b = el('button', 'btn', i === S.map ? '繼續擺攤' : '去這裡'); b.onclick = () => { if (i === S.map) shop(); else travel(i); }; q.append(b); if (o && o.done && o.night) { const z = el('button', 'btn dim', '從頭再來'); z.onclick = () => { if (z.dataset.ok) travel(i, true); else { z.dataset.ok = 1; z.textContent = '確定重來？'; } }; q.append(z); } } m.append(a);
+    });
+  }
+  $('tomap').onclick = mapView; $('mapx').onclick = () => { $('map').hidden = true; };
+
+  function shop(quiet) {
+    mode = 'shop'; show('shop'); SND.heat(0); const r = $('res'), l = last, m = M(); strip($('have2'), m.cards); heroUI(); $('shopt').textContent = !l ? MAPS[S.map].name : l.quit ? '提早收攤' : l.win ? '全部餵飽' : '供桌被吃光';
+    r.textContent = !l ? m.night ? `${nightName(S.map, m.night)}會來 ${fmt(nightDef(S.map, m.night).n)} 隻。` : MAPS[S.map].desc : `餵飽 ${fmt(l.fed)} 隻，賺 ${short(l.earn)} 金紙。${l.win ? '' : '金紙照拿，今晚選的絕活要重選。'}`;
+    if (!sel || lv(NODE[sel]) >= NODE[sel].max || !can(NODE[sel])) { const c = NODES.find(n => isOpen(n) && lv(n) < n.max && can(n)); sel = c ? c.id : sel; } layout(); paint(); if (!quiet) announce();
+  }
+  function welcome() { if (!gift) { if (S.owed > 0) perks(shop); return; } const n = gift; gift = null; $('hih').textContent = '夜市整頓好了'; $('hip').textContent = `每張地圖現在都從頭擺攤。你通關過 ${n} 張地圖，都算數，先補你 ${n} 個家傳本事，再從${MAPS[S.map].name}第一夜開始。`; $('hi').hidden = false; }
+  $('hib').onclick = () => { $('hi').hidden = true; save(); if (S.owed > 0) perks(() => travel(S.map, true)); };
+
+  // ───── 操作
+  // 阿嬤、小哥、貓、鬼仙跟著游標；道士、總舖師按住出手；鬼仙集滿按一下放龍
+  let drag = null, moved = false; const cv = $('gl'), live = () => mode === 'play' && !paused && !choosing && sim;
+  const aim = e => { const up = e.pointerType === 'mouse' || me() === 'priest' || me() === 'chef' ? 0 : 46; sim.ptr.x = (e.clientX - cam.x) / cam.s; sim.ptr.y = (e.clientY - cam.y - up) / cam.s; sim.ptr.on = true; };
+  cv.addEventListener('pointerdown', e => { if (reading) { startNight(); return; } if (!live() || drag) return; e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch { } drag = { id: e.pointerId }; if (e.pointerType !== 'mouse') { const b = sim.hero === 'rider' ? sim.bike : sim.hero === 'xian' ? sim.dragon || sim.xi : null; aim(e); if (b && sim.hero === 'rider') b.hx = null; } else aim(e); sim.hold = true; if (sim.hero === 'xian') sim.summon(); });
+  // 游標跟整個視窗，不只畫布：滑到按鈕上、滑出邊界都不算放手，角色停在最後的位置（出界就貼著邊）
+  let lastM = null; const inside = e => ({ clientX: Math.max(4, Math.min(W - 4, e.clientX)), clientY: Math.max(4, Math.min(H - 4, e.clientY)), pointerType: e.pointerType || 'mouse' }), resync = () => { if (lastM && sim) aim(lastM); };
+  const track = e => { const t = e.pointerType || 'mouse'; if (t === 'mouse') lastM = inside(e); if (!live() || (drag && e.pointerId != null && e.pointerId !== drag.id) || (t !== 'mouse' && !drag)) return; if (sim.hero === 'priest' && drag && e.getCoalescedEvents) for (const q of e.getCoalescedEvents()) { aim(inside(q)); sim.pen(sim.ptr.x, sim.ptr.y); } aim(inside(e)); if (t === 'mouse') cv.style.cursor = 'none'; };
+  addEventListener('pointermove', track); document.documentElement.addEventListener('mouseleave', track);
+  const up = e => { if (!drag || e.pointerId !== drag.id) return; drag = null; if (sim) { sim.hold = false; sim.lift(); } };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+  { const t = $('tree'); let g = null; t.addEventListener('pointerdown', e => { g = [e.clientX, e.clientY, px, py]; moved = false; }); addEventListener('pointermove', e => { if (!g) return; const dx = e.clientX - g[0], dy = e.clientY - g[1]; if (Math.hypot(dx, dy) > 8) { moved = true; t.classList.add('drag'); } if (moved) { px = g[2] + dx; py = g[3] + dy; clamp(); } }); const off = () => { g = null; t.classList.remove('drag'); }; addEventListener('pointerup', off); addEventListener('pointercancel', off); t.addEventListener('wheel', e => { e.preventDefault(); pz = Math.max(.55, Math.min(1.5, pz * Math.exp(-e.deltaY * .0012))); clamp(); }, { passive: false }); }
+  { let n = 0, t0 = 0; document.querySelector('.board').addEventListener('click', () => { const t = performance.now(); n = t - t0 < 700 ? n + 1 : 1; t0 = t; if (n === 7) { S.all = !S.all; save(); $('sub').textContent = S.all ? '測試模式：角色全部解鎖' : '餵飽一萬個餓鬼'; SND.start(); } }); }
+  const pause = b => { if (mode !== 'play' || choosing || reading || (b && sim.over)) return; paused = b; $('pause').hidden = !b; $('sure').hidden = true; SND.hush(b); if (!b) resync(); };
+  const lab = () => { $('tmus').textContent = '音樂：' + (S.music ? '開' : '關'); $('tsfx').textContent = '音效：' + (S.sfx ? '開' : '關'); }; lab();
+  const tog = (k, id) => $(id).onclick = () => { S[k] = !S[k]; SND.on[k] = S[k]; SND.apply(); lab(); save(); }; tog('music', 'tmus'); tog('sfx', 'tsfx');
+  $('start').onclick = () => { SND.start(); if (S.runs) { last = null; shop(!!gift || S.owed > 0); welcome(); } else open(); }; $('go').onclick = () => { SND.start(); open(); };
+  $('pau').onclick = () => pause(true); $('resume').onclick = () => pause(false); $('quit').onclick = () => { pause(false); finish(true); }; 
+  $('wipe').onclick = () => { $('sure').hidden = false; }; $('wipe2').onclick = () => { const { music, sfx } = S; S = { ...fresh(), music, sfx }; sel = null; last = null; save(); pause(false); open(); };
+  $('more').onclick = () => { $('end').hidden = true; perks(() => { if (S.map < 4) travel(S.map + 1); else { shop(); mapView(); } }); }; $('copy').onclick = async () => { const t = `我在《鬼門夜市》餵飽了 ${fmt(S.fed)} 個餓鬼，通關 ${S.maps.filter(m => m && m.done).length} 張地圖。換你來擺攤！`; try { await navigator.clipboard.writeText(t); $('copy').textContent = '複製好了'; } catch { $('endp').textContent = t; } };
+  addEventListener('keydown', e => { if (reading) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); startNight(); } return; } if (mode !== 'play' || e.repeat) return; if (choosing) { const c = sim.choice[+e.key - 1]; if (c) take(c); return; } if (e.key === 'Escape' || e.key === 'p') pause(!paused); else if (!paused && e.key === '1') sim.skill('cracker'); else if (!paused && e.key === '2') sim.skill('bell'); else if (!paused && (e.key === ' ' || e.key === '3')) { e.preventDefault(); sim.summon(); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mode === 'play') pause(true); else SND.hush(true); } else if (!paused) SND.hush(false); });
+  let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(resize, 80); });
+
+  // ───── 開機：等招牌字型，最多等兩秒半
+  async function boot(d) {
+    if (d && d.v === 1) S = load(d); if (!gl) return; const text = '鬼門普渡香腸珍奶'; try { await Promise.race([document.fonts.load("900 30px 'Chiron GoRound TC'", text), new Promise(r => setTimeout(r, 2500))]); } catch { }
+    glInit(); buildTree(); resize(); demo(); if (S.runs) { $('start').textContent = `繼續：${nightName(S.map, M().night)}`; } requestAnimationFrame(frame);
+  }
+  window.__g = { get sim() { return sim; }, get S() { return S; }, set S(v) { S = v; }, open, shop, finish, load, travel, step(n) { for (let i = 0; i < n; i++) { sim.step(1 / 60); } } };
+  const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(() => S); if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);
+}

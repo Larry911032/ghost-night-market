@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>鬼門夜市</title>
+<meta name="claude:search" content="鬼門夜市是一款瀏覽器小遊戲：鬼門開了，成千上萬的餓鬼湧進台灣夜市，玩家撒白飯、擺香腸攤、珍奶攤、臭豆腐攤把鬼餵飽，賺金紙升級，選絕活、把絕活一路升級到變招，走過五張地圖，每張從頭擺攤。暗色街景、紅燈籠、紅色升級畫面。類型是增量塔防，Taiwanese night market ghost incremental tower defense game。">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<style>
+/* 字型：昭源環方 Chiron GoRound TC（SIL OFL 1.1），只留遊戲用到的字 */
+@font-face{font-family:'Chiron GoRound TC';font-weight:500;src:url(font-500.woff2) format('woff2');font-display:swap}
+@font-face{font-family:'Chiron GoRound TC';font-weight:900;src:url(font-900.woff2) format('woff2');font-display:swap}
+/* 夜裡是墨綠廟埕，天亮後是一整面紅招牌 */
+:root{color-scheme:dark;--ink:#15292d;--red:#b3261b;--deep:#85170f;--lit:#e2442f;--gold:#f6c945;--paper:#fff3d6;--jade:#bfeedd;
+--sign:'Chiron GoRound TC','PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif;--body:'Chiron GoRound TC','PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif;
+--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:#0d2a2d;color:var(--paper);font:500 16px/1.5 var(--body);overflow:hidden;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+[hidden]{display:none!important}
+canvas{display:block}#bg,#gl{position:absolute;inset:0;width:100%;height:100%}#gl{touch-action:none}
+.btn{font:900 22px/1 var(--sign);min-height:52px;padding:12px 26px;border-radius:8px;background:var(--gold);color:#6d130c;box-shadow:0 5px 0 #a97a12;transition:transform .08s,box-shadow .08s}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 #a97a12}.btn.alt{background:var(--paper);box-shadow:0 5px 0 #b9a578}.btn.dim{background:var(--deep);color:var(--paper);box-shadow:0 5px 0 #560c07}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas><canvas id="gl"></canvas>
+
+<style>
+#title{position:absolute;inset:0;display:flex;align-items:center;padding:calc(20px + var(--st)) max(5vw,20px) calc(20px + var(--sb));pointer-events:none}
+#title>div{pointer-events:auto;display:flex;flex-direction:column;align-items:flex-start;gap:20px}
+.board{background:var(--red);border:6px solid var(--gold);border-radius:14px;padding:18px 30px 22px;box-shadow:0 0 0 6px var(--ink),0 14px 0 6px rgba(5,18,20,.55);position:relative;transform:rotate(-1.6deg)}
+.board::before,.board::after{content:"";position:absolute;top:-64px;width:6px;height:58px;background:var(--ink)}.board::before{left:16%}.board::after{right:16%}
+h1{margin:0;font:900 clamp(72px,11.5vw,150px)/.95 var(--sign);color:#ffe9a6;text-shadow:0 5px 0 var(--deep),0 9px 0 var(--ink);white-space:nowrap}
+.board p{margin:8px 0 0;font:900 clamp(22px,2.6vw,34px)/1.1 var(--sign);color:var(--paper)}
+#title .how{margin:0;max-width:24em;font-size:17px;background:var(--ink);border-radius:8px;padding:9px 15px;text-wrap:balance}
+#start{font-size:28px;padding:16px 38px;min-height:64px}
+@media(max-aspect-ratio:1/1){#title{align-items:flex-start;justify-content:center;text-align:center;padding-top:calc(46px + var(--st))}#title>div{align-items:center;height:100%}#start{margin-top:auto;margin-bottom:max(3vh,12px)}.board{padding:14px 20px 18px}h1{font-size:min(19vw,112px)}#title .how{order:5}}
+</style>
+<section id="title"><div>
+  <div class="board"><h1>鬼門夜市</h1><p id="sub">餵飽一萬個餓鬼</p></div>
+  <button class="btn" id="start">開始擺攤</button>
+  <p class="how">鬼門開了，他們不想害人，只是很餓。別讓他們把供桌吃光。</p>
+</div></section>
+
+<style>
+#hud{position:absolute;inset:0;pointer-events:none}
+#hud .top{position:absolute;left:calc(12px + var(--sl));right:calc(12px + var(--sr));top:calc(10px + var(--st));display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:start}
+.plate{background:var(--ink);border-radius:8px;padding:7px 12px;box-shadow:0 3px 0 rgba(0,0,0,.4);width:max-content;max-width:100%}
+.plate b{font:900 23px/1.1 var(--sign)}
+#tb{width:min(210px,100%)}#tb .row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.bar{height:9px;border-radius:5px;background:#33494c;overflow:hidden;margin-top:5px}.bar i{display:block;height:100%;width:100%;background:var(--lit);transform-origin:left}
+#cnt{text-align:center;background:var(--red);border:3px solid var(--gold);padding:5px 18px 8px;min-width:170px}#cnt span{font-size:14px}#cnt b{display:block;font-size:36px;color:#ffe9a6;font-variant-numeric:tabular-nums}#cnt .bar{background:var(--deep)}#cnt .bar i{background:var(--gold)}
+#hud .right{justify-self:end;display:flex;flex-direction:column;align-items:flex-end;gap:8px}#mon b{color:var(--gold);font-variant-numeric:tabular-nums}
+.tools{display:flex;gap:8px;pointer-events:auto}.tools button{width:46px;height:44px;border-radius:8px;background:var(--ink);font:900 15px/1 var(--sign);box-shadow:0 3px 0 rgba(0,0,0,.4)}
+#sk{position:absolute;bottom:calc(16px + var(--sb));left:50%;transform:translateX(-50%);display:flex;gap:14px;pointer-events:auto}
+#sk button{width:92px;border-radius:12px;background:var(--red);border:3px solid var(--gold);padding:6px 4px 7px;position:relative;overflow:hidden;font:900 17px/1 var(--sign)}#sk canvas{margin:0 auto 3px}#sk i{position:absolute;inset:0;background:rgba(21,41,45,.82);transform-origin:bottom}#sk button.cool{border-color:#7f8a80}
+#card{position:absolute;left:0;right:0;top:27%;text-align:center;pointer-events:none;text-shadow:0 3px 0 var(--ink),0 0 14px #06181a}#card b{display:block;font:900 clamp(54px,9vw,96px)/1 var(--sign);color:#ffe9a6}#card span{display:inline-block;margin-top:46px;padding:7px 16px;font-size:19px;background:var(--ink);border-radius:8px;text-shadow:none;max-width:calc(100% - 32px)}
+#shout{position:absolute;left:50%;bottom:calc(126px + var(--sb));transform:translateX(-50%);width:max-content;max-width:min(92vw,520px);text-align:center;background:var(--red);border:4px solid var(--gold);border-radius:12px;padding:9px 24px 12px;box-shadow:0 6px 0 rgba(0,0,0,.4);animation:shin .25s}#shout b{display:block;font:900 clamp(28px,5vw,40px)/1.2 var(--sign);color:#ffe9a6}#shout span{font-size:16px}@keyframes shin{0%{transform:translateX(-50%) scale(.6)}70%{transform:translateX(-50%) scale(1.08)}}#hurt{position:absolute;inset:0;box-shadow:inset 0 0 90px 24px #e2442f;opacity:0}
+@media(max-width:560px){#cnt{min-width:126px;padding:4px 10px 7px}#cnt b{font-size:33px}#cnt span{font-size:13px}.plate{padding:6px 9px}.plate b{font-size:21px}#tb .row span{font-size:13px}#hud .top{gap:8px}.tools{flex-wrap:wrap;justify-content:flex-end;width:100px}#mini{width:min(300px,86vw)}}
+#mini{position:absolute;left:50%;transform:translateX(-50%);top:calc(110px + var(--st));width:min(330px,60vw);display:grid;gap:6px;text-align:center;justify-items:center}#mini>div:not(.have){width:100%}#mini>div:not(.have){background:var(--ink);border-radius:8px;padding:4px 10px 7px;font-size:13px}#mini .bar{margin-top:3px;height:7px;background:#33494c}#mini #xpb{background:var(--jade)}#mini #boss{color:#ffd1a6;font-weight:900;font-size:15px}#mini #boss .bar{height:11px}
+@media(min-width:700px){#mini{left:calc(12px + var(--sl));transform:none;top:calc(82px + var(--st));width:210px}}@media(max-width:699px){#mini{top:calc(104px + var(--st))}}#tb .row span,#tbv{white-space:nowrap}
+</style>
+<section id="hud" hidden>
+  <div id="hurt"></div>
+  <div class="top">
+    <div class="plate" id="tb"><div class="row"><span>供桌</span><b id="tbv">20</b></div><div class="bar"><i id="tbb"></i></div></div>
+    <div class="plate" id="cnt"><span id="ngt">第一夜</span><b id="left">40</b><div class="bar"><i id="prg"></i></div></div>
+    <div class="right"><div class="plate" id="mon">金紙 <b id="monv">0</b></div><div class="tools"><button id="pau" aria-label="暫停">暫停</button></div></div>
+  </div>
+  <div id="shout" hidden><b id="shb"></b><span id="shs"></span></div>
+  <div id="mini"><div class="have" id="have"></div><div id="xp"><span id="xpt"></span><div class="bar"><i id="xpb"></i></div></div><div id="boss" hidden><span id="bosn">鬼王</span><div class="bar"><i id="bosb"></i></div></div></div>
+  <div id="card"><b id="cardn"></b><span id="cardt"></span></div>
+  <div id="sk"></div>
+</section>
+
+<style>
+#shop{position:absolute;inset:0;background:var(--red);display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#shop header{display:flex;align-items:center;gap:8px 22px;flex-wrap:wrap;padding:calc(12px + var(--st)) calc(18px + var(--sr)) 12px calc(18px + var(--sl));background:var(--deep)}
+#shop h2{margin:0;font:900 28px/1.1 var(--sign);color:#ffe9a6}#res{margin:0;flex:1 1 220px;font-size:16px}#shop .cash{font:900 28px/1 var(--sign);color:var(--gold);font-variant-numeric:tabular-nums}#shop .cash small{font-size:16px;color:var(--paper)}
+#tree{position:relative;overflow:hidden;touch-action:none;cursor:grab;background:radial-gradient(circle at 50% 50%,#c73326 0,#b3261b 46%,#9c1d14 100%)}#tree.drag{cursor:grabbing}
+#pan{position:absolute;left:50%;top:50%;width:0;height:0}#pan svg{position:absolute;overflow:visible;left:0;top:0;width:1px;height:1px}
+.nd{position:absolute;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;padding:0;background:#8d1a11;border:3px solid #6d110a;display:grid;place-items:center;transition:transform .12s}
+.nd canvas{pointer-events:none;opacity:.5}.nd em{position:absolute;right:-7px;top:-7px;width:25px;height:25px;border-radius:5px;background:#6d110a;color:#f1c9a9;font:900 16px/25px var(--sign);font-style:normal;text-align:center}
+.nd small{position:absolute;bottom:-12px;left:50%;transform:translateX(-50%);font:900 16px/1 var(--sign);padding:3px 6px;border-radius:5px;background:#6d110a;color:#ffe3c4;white-space:nowrap}
+.nd.own{background:#d9992b;border-color:#6d110a}.nd.own canvas,.nd.can canvas,.nd.maxd canvas{opacity:1}
+.nd.can{background:var(--gold);border-color:#fff3d6;box-shadow:0 0 0 4px rgba(255,233,166,.38)}.nd.can em{background:var(--ink);color:#ffe9a6}.nd.can small{background:var(--ink);color:var(--gold)}
+.nd.maxd{background:var(--paper);border-color:var(--gold)}.nd.maxd small{background:var(--gold);color:#6d130c}
+.nd.lock{width:26px;height:26px;margin:-13px 0 0 -13px;border-width:2px;opacity:.6;pointer-events:none}.nd.lock *{display:none}
+.nd.sel{transform:scale(1.14);outline:3px solid #fff;outline-offset:3px}.nd.pop{animation:pop .28s}@keyframes pop{40%{transform:scale(1.35)}}
+#shop footer{background:var(--ink);padding:12px calc(18px + var(--sr)) calc(14px + var(--sb)) calc(18px + var(--sl));display:flex;gap:10px 18px;align-items:center}
+#info{flex:1}#info b{font:900 20px/1.2 var(--sign);color:#ffe9a6}#info p{margin:2px 0 0;font-size:16px}#buy{flex:none;font-size:19px;padding:12px 18px}#buy[disabled]{background:#33494c;color:#a9bdb9;box-shadow:0 5px 0 #213437;cursor:default}
+#go{flex:none}
+.nd.evo{border-radius:16px}.nd.evo.can{background:#ffe27a;box-shadow:0 0 0 5px rgba(255,233,166,.5)}
+#tohero{flex:none;font-size:17px;min-height:44px;padding:4px 14px 4px 8px;display:flex;align-items:center;gap:6px}#cards.four{grid-template-columns:repeat(4,minmax(0,220px))}.cd.off{opacity:.55;cursor:default}
+#tomap{flex:none;font-size:17px;min-height:44px;padding:10px 16px}
+.have{display:flex;gap:6px}.hv{width:46px;height:52px;border-radius:9px;background:var(--ink);display:grid;justify-items:center;align-content:center;gap:3px}.hv.no{background:none;border:2px dashed rgba(255,243,214,.35)}.hv.maxed{background:#7d4a08;box-shadow:0 0 0 2px var(--gold)}
+.pips{display:flex;gap:2px}.pips i{width:6px;height:6px;border-radius:2px;background:#4a6164}.pips .on{background:var(--gold)}
+#map{position:absolute;inset:0;z-index:2;background:var(--red);overflow:auto;padding:calc(16px + var(--st)) max(16px,calc(50% - 480px)) 28px;display:grid;gap:12px;align-content:start}#map>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:12px}#map h2{margin:0;font:900 30px/1.2 var(--sign);color:#ffe9a6}#mapx{font-size:18px;min-height:44px}#perk{margin:0}
+#foundh{margin:10px 0 0;font:900 20px/1.2 var(--sign);color:#ffe9a6}#found{display:flex;flex-wrap:wrap;gap:8px}#found span{background:var(--deep);border-radius:7px;padding:5px 10px;font-size:15px;color:#d9a08e}#found .on{background:var(--ink);color:var(--gold)}
+.cd u{text-decoration:none;font-size:14px;line-height:1.35;color:#0f6b5a;font-weight:900}
+#cards.five{grid-template-columns:repeat(5,minmax(0,190px));gap:12px}
+#cards.six,#cards.two{grid-template-columns:repeat(2,minmax(0,430px));gap:12px}.cd.row{grid-template-columns:64px auto minmax(0,1fr);justify-items:start;text-align:left;padding:12px 16px;gap:3px 14px}.cd.row canvas{grid-row:1/5}.cd.row .pips{align-self:center}.cd.row span,.cd.row>i,.cd.row u{grid-column:2/4}.cd.row b{font-size:21px}.cd.row span{font-size:15px}.cd.row>i{margin-top:3px}#cards .row .pips i{width:15px}.cd.off{opacity:1;background:#cfc6ae}.cd.off:disabled{opacity:.75}
+#sk{transition:opacity .15s}#sk.fade{opacity:.38}#sk .hot{animation:hot .5s infinite alternate}@keyframes hot{to{box-shadow:0 0 0 6px rgba(157,255,214,.75)}}
+#maps{display:grid;gap:12px}#maps article{border-radius:14px;padding:12px 16px;display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:6px 14px;align-items:center}#maps h3{margin:0;font:900 23px/1.2 var(--sign);color:#fff}#maps p{margin:0;font-size:15px}#maps .st{color:var(--gold);font-weight:900}#maps .lock{opacity:.45}.act{display:flex;gap:10px}.act .btn{font-size:17px;min-height:44px;padding:10px 16px}
+@media(max-width:640px){#shop footer{flex-wrap:wrap}#info{flex:1 1 55%;min-height:76px}#go{flex:1 1 100%}#shop h2{font-size:23px}#shop .cash{font-size:24px}#res{flex-basis:100%;order:3;font-size:15px}#shop footer .btn{font-size:19px}#shop h2{flex:1 1 100%}#maps article{grid-template-columns:64px minmax(0,1fr)}.act{grid-column:1/-1}#shop header{gap:6px 14px;justify-content:space-between;padding-block:calc(10px + var(--st)) 10px}}
+</style>
+<section id="shop" hidden>
+  <header><h2 id="shopt">收攤算帳</h2><p id="res"></p><div class="have" id="have2"></div><button class="btn alt" id="tohero"></button><button class="btn alt" id="tomap">地圖</button><div class="cash"><small>金紙 </small><span id="cash">0</span></div></header>
+  <div id="tree"><div id="pan"></div></div>
+  <footer><div id="info"><b>想加什麼？</b><p>亮起來的都買得起。</p></div><button class="btn alt" id="buy" disabled>買</button><button class="btn" id="go">開市</button></footer>
+</section>
+
+<style>
+.modal{z-index:3;position:absolute;inset:0;background:rgba(8,26,28,.78);display:grid;place-items:center;padding:20px;overflow:auto}
+.modal>div{background:var(--red);border:5px solid var(--gold);border-radius:14px;box-shadow:0 0 0 5px var(--ink);padding:26px 28px 30px;width:min(440px,100%);display:grid;gap:14px;text-align:center}
+.modal h2{margin:0;font:900 38px/1.15 var(--sign);color:#ffe9a6}.modal p{margin:0;font-size:17px}.modal .big{font:900 clamp(44px,11vw,68px)/1 var(--sign);color:#fff}
+#sure{display:grid;gap:12px}
+</style>
+<section id="map" hidden><div><h2>去哪裡擺攤</h2><button class="btn alt" id="mapx">關閉</button></div><p id="perk"></p><div id="maps"></div><h3 id="foundh"></h3><div id="found"></div></section>
+
+<section class="modal" id="pause" hidden><div><h2>先歇會兒</h2><button class="btn" id="resume">繼續</button><button class="btn dim" id="tmus">音樂：開</button><button class="btn dim" id="tsfx">音效：開</button><button class="btn dim" id="quit">提早收攤（金紙照拿）</button><button class="btn dim" id="wipe">刪除進度重來</button><div id="sure" hidden><p>攤車、升級和金紙都會歸零，確定嗎？</p><button class="btn alt" id="wipe2">確定，全部歸零</button></div></div></section>
+<section class="modal" id="end" hidden><div><h2 id="endh">鬼門關了</h2><p id="endt"></p><div class="big" id="endn">0</div><p id="endp"></p><button class="btn" id="more">繼續</button><button class="btn alt" id="copy">複製戰績給朋友</button></div></section>
+<section class="modal" id="hi" hidden><div><h2 id="hih"></h2><p id="hip"></p><button class="btn" id="hib">好</button></div></section>
+
+<style>
+#pick{position:absolute;inset:0;overflow:auto;background:rgba(8,26,28,.72);display:grid;place-content:safe center;justify-items:center;gap:18px;padding:16px}
+#pick h2{margin:0;font:900 clamp(30px,5vw,44px)/1.1 var(--sign);color:#ffe9a6;text-shadow:0 3px 0 var(--ink)}
+#cards{display:grid;grid-template-columns:repeat(3,minmax(0,230px));gap:16px}
+.cd{background:var(--paper);color:var(--ink);border-radius:16px;border:6px solid #d9992b;padding:20px 14px 16px;display:grid;justify-items:center;align-content:start;gap:8px;text-align:center;box-shadow:0 8px 0 rgba(0,0,0,.4);transition:transform .1s}.cd:hover{transform:translateY(-6px)}
+.cd b{font:900 23px/1.2 var(--sign);color:var(--red)}.cd span{font-size:16px;line-height:1.45}#cards .pips i{all:unset;width:12px;height:8px;border-radius:3px;background:#d8c79a}#cards .pips .on{background:var(--red)}.cd>i{font:900 14px/1 var(--sign);margin-top:auto;padding:5px 9px;border-radius:6px;background:#ecdcb0}.cd.t1{border-color:#2b93ad}.cd.t2{border-color:#e2442f;background:#ffe9a6}.cd.t2>i{background:var(--red);color:#fff}
+#reroll{font-size:18px;min-height:46px}
+@media(max-width:640px){#cards,#cards.six,#cards.two{grid-template-columns:minmax(0,1fr);gap:10px;width:min(360px,92vw)}.cd{grid-template-columns:64px minmax(0,1fr);justify-items:start;text-align:left;padding:10px 14px;gap:1px 12px}.cd canvas{grid-row:1/6}.cd u{grid-column:2}.cd b{font-size:20px}.cd span{font-size:15px}.cd>i{margin-top:4px}#cards.six{gap:8px}#cards.six .row{padding:7px 12px;border-width:4px}#cards.six .row span{font-size:14px;line-height:1.35}.cd.row{grid-template-columns:64px auto minmax(0,1fr)}}
+</style>
+<style>
+#brief{position:absolute;inset:0;overflow:auto;background:rgba(8,26,28,.66);display:grid;place-content:safe center;padding:16px;cursor:pointer}
+#brief>div{background:var(--red);border:5px solid var(--gold);border-radius:16px;box-shadow:0 0 0 5px var(--ink);width:min(560px,92vw);padding:20px 22px 22px;display:grid;gap:12px}
+#brief h2{margin:0;font:900 clamp(30px,6vw,42px)/1.1 var(--sign);color:#ffe9a6;text-align:center}#bsub{margin:-4px 0 2px;text-align:center;font-size:17px}
+#brows{display:grid;gap:10px}#brows>div{background:var(--ink);border-radius:12px;padding:10px 14px;display:grid;grid-template-columns:60px minmax(0,1fr);gap:14px;align-items:center}#brows b{font:900 20px/1.25 var(--sign);color:var(--gold)}#brows p{margin:2px 0 0;font-size:16px;line-height:1.5}#brows>div:last-child{background:var(--deep)}
+@media(max-width:560px){#brows p{font-size:15px}#brows>div{padding:9px 11px;gap:10px}}
+</style>
+<section id="brief" hidden><div><h2 id="btitle"></h2><p id="bsub"></p><div id="brows"></div><button class="btn" id="bgo">開始</button></div></section>
+
+<section id="pick" hidden><h2 id="pickh">選一個絕活</h2><div id="cards"></div><button class="btn dim" id="reroll">換一批（今晚一次）</button></section>
+
+<script src="sim.js"></script>
+<script src="art.js"></script>
+<script src="audio.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
