@@ -9,12 +9,12 @@
       const G = s.gates.reduce((a, b) => (b.y < a.y ? b : a), s.gates[0]); this.s = s; this.m = s.map; this.i = i; this.id = s.uid[i]; this.x = G.x; this.y = G.y; this.ph = 1; this.t = 0; this.wait = 0; this.open = 0; this.inv = 9; this.bud = 0; this.hid = false; this.sq = 0; this.gape = 0; this.dir = 1; this.k = 0; this.say = '';
       this.X = Math.min(s.EX - 62, 300); this.Y0 = Math.max(s.EY0 + 130, -235); this.Y1 = Math.min(s.EY1 - 96, 215); s.B = this; s.gold = null; s.goldAt = 9; s.cat = null; s.cop = null;
       // 登場先把場上的小鬼全吸進肚子裡，打贏了會一起吐出來
-      for (let j = 0; j < s.n; j++) if (j !== i && s.hp[j] > 0) { s.hp[j] = 0; s.quota += s.type[j] === 3 ? 5 : 1; if (j % Math.ceil(s.n / 160) === 0) s.ev.push({ e: 'gulp', x: s.x[j], y: s.y[j], t: s.type[j] }); } s.grabCd = 4; this.co = this.script(); s.ev.push({ e: 'bossin', x: G.x, y: G.y });
+      for (let j = 0; j < s.n; j++) if (j !== i && s.hp[j] > 0) { s.hp[j] = 0; s.quota += s.type[j] === 3 ? 5 : 1; if (j % Math.ceil(s.n / 160) === 0) s.ev.push({ e: 'gulp', x: s.x[j], y: s.y[j], t: s.type[j] }); } s.grabCd = 4; this.co = s.pro ? this.prologue() : this.script(); s.ev.push({ e: 'bossin', x: G.x, y: G.y });
     }
     // 體力條一次掉多少有上限：平常慢慢磨，破綻時才大口大口掉
     take(i, dmg, own) {
       if (this.inv > 0 || this.hid || this.done) return 0; const s = this.s, M = s.mhp[i]; let d = Math.min(this.open > 0 ? dmg * (own ? 2.5 : 1) : dmg * (own ? 1 : .5), this.bud * M); if (d <= 0) return 0; this.bud -= d / M;
-      if (this.ph === 1 && s.hp[i] - d <= M * .5) { d = s.hp[i] - M * .5; this.turn = true; } else if (this.m === 4 && s.hp[i] - d <= 0) { d = s.hp[i] - 1; this.done = true; this.turn = true; } return d;
+      if (this.ph === 1 && s.hp[i] - d <= M * .5) { d = s.hp[i] - M * .5; this.turn = true; } else if (this.m === 4 && !s.run && s.hp[i] - d <= 0) { d = s.hp[i] - 1; this.done = true; this.turn = true; } return d;
     }
     get hp() { return this.s.hp[this.i] / this.s.mhp[this.i]; }
     step(dt) {
@@ -35,10 +35,10 @@
     // 弱點露出來一下子：衝得進去就是破綻
     *gap(x, y, r, need, T) { const z = this.gold(x, y, r, need, T); while (!z.end) { if (!this.gape) { z.x = this.x; z.y = this.y + 8; } yield 0; } if (z.ok) { this.crack(); } }
     gold(x, y, r, need, T) { const z = { k: 'g', x, y, r, need, T, t: 0, f: 0 }; this.s.zones.push(z); return z; }
-    red(x, y, r, T, d = 1.2) { const z = { k: 'r', x, y, r, T, t: 0, d }; this.s.zones.push(z); return z; }
+    red(x, y, r, T, d = 1.2) { const z = { k: 'r', x, y, r, T: T * this.s.tele, t: 0, d }; this.s.zones.push(z); return z; }
 
     *script() {
-      this.inv = 2.6; yield* this.walk(0, -150, 2, false); this.s.ev.push({ e: 'bossroar', x: this.x, y: this.y, n: 1 }); yield* this.rest(.7); this.inv = 0; yield* this.fight();
+      this.inv = 2.6; yield* this.walk(0, -150, 2, false); this.s.ev.push({ e: 'bossroar', x: this.x, y: this.y, n: 1 }); yield* this.rest(.7); this.inv = 0; if (this.s.ph2) { this.ph = 2; this.s.hp[this.i] *= .8; } yield* this.fight();
     }
     *second() { const s = this.s; s.ev.push({ e: 'turn', x: this.x, y: this.y }); const [x, y] = [this.x, this.y]; for (let t = 0; t < 1.5; t += this.dt) { this.x = x + Math.sin(t * 70) * 4 * (t > .4 ? 1 : 0); this.y = y; yield 0; } s.ev.push({ e: 'bossroar', x, y, n: 2 }); yield* this.rest(.4); this.inv = 0; yield* this.fight(); }
     *fight() {
@@ -113,6 +113,13 @@
       const s = this.s, n = this.ph === 1 ? 2 : 3, b = s.who(), a0 = Math.atan2(b.y, b.x) + Math.PI / n; yield* this.walk(0, -150, .5); const v = (this.ph === 1 ? .72 : .88) * (Math.random() < .5 ? 1 : -1), T = this.ph === 1 ? 5.6 : 6.4, z = { k: 'm', n, a: a0, v, w: 17, t: 0, T: T + 1, warm: 1 }; s.zones.push(z); s.ev.push({ e: 'tele', x: 0, y: 0 }); let flip = false; while (s.zones.includes(z)) { if (this.ph === 2 && !flip && z.t > T * .55) { flip = true; z.v = 0; s.ev.push({ e: 'tele', x: 0, y: 0 }); yield* this.rest(.45); z.v = -v; } yield 0; } yield* this.gap(this.x, this.y, 74, .45, 2.2);
     }
     *mix() { const L = ['slam', 'spiral', 'walls', 'dive'], k = L[(this.mx = (this.mx || 0) + 1) % L.length]; yield* this[k](); }
+
+    // ── 序章：你怎麼打都沒用。砸爛攤車，再把整張供桌吸光
+    *prologue() {
+      const s = this.s; this.inv = 1e9; yield* this.walk(0, -100, 1.7); s.ev.push({ e: 'bossroar', x: this.x, y: this.y, n: 1 }); yield* this.rest(1); s.quota = 0;
+      while (s.carts.length) { const L = s.carts.slice(0, 2); this.sq = .6; for (const c of L) this.red(c.x, c.y, 70, .62); yield* this.rest(.66); for (const c of L) s.ev.push({ e: 'wreck', x: c.x, y: c.y, k: c.k }); s.carts = s.carts.filter(c => !L.includes(c)); yield* this.rest(.22); }
+      s.hands = []; s.scoot = []; yield* this.rest(.4); this.gape = 1; s.ev.push({ e: 'suckall', x: this.x, y: this.y }); yield* this.rest(.5); const f = s.table / 2.6; while (s.table > 0) { s.table -= f * this.dt; s.tabx = Math.sin(this.t * 44) * 6; if (s.table <= 0) break; yield 0; } s.tabx = 0; yield 9;
+    }
 
     // ── 終局：打不死的，只能餵。五碗飯，一碗一碗端給牠
     *finale() {

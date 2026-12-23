@@ -1,19 +1,19 @@
 // 畫面、操作、介面、存檔
 {
-  const { brief, RX, reacts, HEROES, HK, Sim, NODES, NODE, GHOST, MAPS, CARDS, SLOTN, PERKS, homeL, offer, openN, costOf, nightDef, GN, CELL, HALF, DEALS, dealsOwed, dealOffer, dealTake } = GAME, { TALES, meets, FIN, FED } = STORY, $ = id => document.getElementById(id);
+  const { brief, RX, reacts, HEROES, HK, Sim, NODES, NODE, GHOST, MAPS, CARDS, SLOTN, PERKS, homeL, offer, openN, costOf, nightDef, GN, CELL, HALF, DEALS, dealsOwed, dealOffer, dealTake, Run } = GAME, { TALES, meets, FIN, FED } = STORY, $ = id => document.getElementById(id);
   const fmt = n => Math.floor(n).toLocaleString('en-US'), unit = (n, d, u) => { const v = n / d; return (v < 100 ? Math.floor(v * 10) / 10 : Math.floor(v)) + u; }, short = n => n < 1e4 ? fmt(n) : n < 1e8 ? unit(n, 1e4, '萬') : n < 1e12 ? unit(n, 1e8, '億') : unit(n, 1e12, '兆'), CN = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
   const nightName = (m, i) => `${MAPS[m].short}${i < 10 ? `第${CN[i]}夜` : `加開第 ${i - 9} 夜`}`, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
   // ───── 存檔：每張地圖各自一份進度，家傳本事共用
-  const KEY = 'ghost-market-v1', newMap = m => ({ L: homeL(m), money: S && S.perks.cash ? 120 : 0, night: 0, carts: {}, cards: {}, done: false }); let S = null, gift = null;
-  const fresh = () => { S = null; return { v: 1, ver: 3, map: 0, maps: [newMap(0)], perks: {}, owed: 0, hero: 'ama', trial: null, tryn: {}, known: null, tried: {}, found: {}, cats: 0, tale: [0, 0, 0, 0, 0], seen: {}, fin: 0, lost: 0, fed: 0, runs: 0, secs: 0, music: true, sfx: true }; };
+  const KEY = 'ghost-market-v1', newMap = m => ({ L: homeL(m), money: S && S.perks.cash ? 120 : 0, night: 0, carts: {}, cards: {}, done: false }); let S = null, gift = null, inRun = false;
+  const fresh = () => { S = null; return { v: 1, ver: 3, map: 0, maps: [newMap(0)], perks: {}, owed: 0, hero: 'ama', trial: null, tryn: {}, known: null, tried: {}, found: {}, cats: 0, tale: [0, 0, 0, 0, 0], seen: {}, fin: 0, lv: 1, best: {}, wins: 0, run: null, lost: 0, fed: 0, runs: 0, secs: 0, music: true, sfx: true }; };
   // 前兩版的存檔：過了幾張地圖照算，補發家傳本事；沒打完的那張從頭擺
   function load(q) {
     if (q.ver === 3) { const o = { ...fresh(), ...q }; for (const x of o.maps) if (x) x.carts = {}; return o; } const o = { ...fresh(), fed: q.fed || 0, runs: q.runs || 0, secs: q.secs || 0, music: q.music !== false, sfx: q.sfx !== false }, N = q.night || 0, done = Math.min(5, N / 10 | 0);
     if (!done) { const L = homeL(0); for (const k in q.L || {}) if (NODE[k]) L[k] = Math.min(NODE[k].max, q.L[k]); o.maps[0] = { ...o.maps[0], L, money: q.money || 0, night: N, carts: q.carts || {} }; return o; }
     o.maps = []; for (let i = 0; i <= Math.min(4, done); i++) o.maps.push({ L: homeL(i), money: 0, night: 0, carts: {}, cards: {}, done: i < done }); o.map = Math.min(4, done); o.owed = done; gift = done; return o;
   }
-  S = fresh(); const M = () => S.maps[S.map], me = () => S.trial || S.hero;
+  S = fresh(); const M = () => S.maps[S.map], me = () => inRun && S.run ? S.run.hero : S.trial || S.hero;
   const keeps = () => Object.fromEntries(TALES.map((t, i) => [t.id, S.tale[i] > 2]));
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { } };
   try { const q = JSON.parse(localStorage.getItem(KEY)); if (q && q.v === 1) S = load(q); } catch { }
@@ -22,7 +22,7 @@
   // ───── 鏡頭
   const gl = $('gl').getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false }), cam = { x: 0, y: 0, s: 1 }; let W = 0, H = 0, D = 1, mode = 'title', sim = null, view = {};
   if (!gl) { $('sub').textContent = '這個瀏覽器不支援 WebGL2，換 Chrome、Safari 或 Edge 試試'; $('start').hidden = true; }
-  const measure = () => ({ hw: W / 2 / cam.s, hh: H / 2 / cam.s, top: (W < 560 ? 150 : 96) / cam.s, bot: (M().L.cr_u ? 120 : 50) / cam.s });
+  const measure = () => ({ hw: W / 2 / cam.s, hh: H / 2 / cam.s, top: (W < 560 ? 150 : 96) / cam.s, bot: ((inRun && S.run ? S.run.L : M().L).cr_u ? 120 : 50) / cam.s });
   function resize() {
     W = innerWidth; H = innerHeight; D = Math.min(2, devicePixelRatio || 1); cam.s = Math.min(W, H) / 2 / 300; cam.x = W / 2; cam.y = H / 2 + (W < 560 ? 14 : 18);
     if (mode === 'title') { if (W > H) cam.x = W * .7; else { cam.y = H * .57; } }
@@ -88,7 +88,7 @@
       case 'dragonend': for (const [x, y] of e.L) { add({ k: 'burst', x, y, dl: Math.random() * .2, d: .22, r0: .3, r1: 1, col: [.45, 1, .7], add: 1 }); bits('grain', x, y, 2, 180); } SND.play('loop'); break;
       case 'soul': add({ k: 'wisp', x: e.x + rnd(-60, 60), y: e.y + rnd(-50, 50), vx: 0, vy: -50, d: .4, sc: .7, al: .8 }); break;
       case 'wisp': if (Math.random() < .6) add({ k: 'glow', x: e.x, y: e.y, d: .22, r0: .7, r1: .2, col: [.4, 1, .7], add: 1 }); break;
-      case 'react': { const x = e.x, nw = !S.found[x.id]; if (nw) { S.found[x.id] = 1; save(); SND.play('win'); shake = Math.max(shake, 8); shout(x.name, `發現新反應：${x.d}`, 2.8); add({ k: 'ring', x: 0, y: 0, d: .8, r0: .1, r1: 5, col: [1, .8, .35], add: 1 }); } break; }
+      case 'react': { if (sim.pro) break; const x = e.x, nw = !S.found[x.id]; if (nw) { S.found[x.id] = 1; save(); SND.play('win'); shake = Math.max(shake, 8); shout(x.name, `發現新反應：${x.d}`, 2.8); add({ k: 'ring', x: 0, y: 0, d: .8, r0: .1, r1: 5, col: [1, .8, .35], add: 1 }); } break; }
       case 'tide': SND.play('tide'); shoutT = 0; shout('要漲潮了', `${e.ax ? e.side > 0 ? '右' : '左' : e.side > 0 ? '下' : '上'}半邊會淹水，攤車會逃到另一邊，淹水那邊靠你了`, 2.4); break;
       case 'respin': SND.play('gate'); shout('木馬倒轉', '鬼門改往另一邊轉', 1.8); break;
       case 'cat': SND.play('meow'); break;
@@ -102,16 +102,18 @@
       case 'roar': SND.play('king'); shake = Math.max(shake, 9); add({ k: 'w_roar', x: e.x, y: e.y - 90, vx: 0, vy: -20, d: 1, sc: 1.2, word: 1, top: 1 }); add({ k: 'ring', x: e.x, y: e.y, d: .6, r0: .3, r1: 1.5, col: e.m === 3 ? [.5, 1, .7] : [1, .5, .4], add: 1 }); break;
       case 'umb': bits('shard', e.x, e.y - 14, 4, 150, { col: [.95, .25, .2], sc: .7 }); break;
       case 'tele': SND.play('tele'); break;
-      case 'hurt': SND.play('hurt'); shake = Math.max(shake, 15); hurt = .7; slowT = Math.max(slowT, .05); add({ k: 'w_caught', x: e.x, y: e.y - 34, vx: 0, vy: -46, d: 1, sc: .95, word: 1, top: 1 }); add({ k: 'burst', x: e.x, y: e.y, d: .25, r0: .4, r1: 1.9, col: [1, .4, .3], add: 1 }); bits('grain', e.x, e.y, 18, 320, { sc: 1.4 }); break;
+      case 'hurt': VOICE.say('ama_ouch', 14); SND.play('hurt'); shake = Math.max(shake, 15); hurt = .7; slowT = Math.max(slowT, .05); add({ k: 'w_caught', x: e.x, y: e.y - 34, vx: 0, vy: -46, d: 1, sc: .95, word: 1, top: 1 }); add({ k: 'burst', x: e.x, y: e.y, d: .25, r0: .4, r1: 1.9, col: [1, .4, .3], add: 1 }); bits('grain', e.x, e.y, 18, 320, { sc: 1.4 }); break;
       case 'guard': SND.play('clang'); shake = 8; add({ k: 'w_guard', x: e.x, y: e.y - 34, vx: 0, vy: -46, d: 1, sc: .9, word: 1, top: 1 }); add({ k: 'k_head', x: e.x, y: e.y - 10, vx: rnd(-60, 60), vy: -260, g: 600, d: .9, sc: .9, vr: 7, top: 1 }); break;
       case 'dodge': SND.play('dodge'); add({ k: 'w_dodge', x: e.x, y: e.y - 26, vx: 0, vy: -40, d: .7, sc: .8, word: 1, top: 1 }); add({ k: 'ring', x: e.x, y: e.y, d: .35, r0: .05, r1: .6, col: [.6, 1, .85], add: 1 }); break;
       case 'hot': SND.play('hot'); add({ k: 'w_hot', x: e.x, y: e.y - 40, vx: 0, vy: -36, d: 1.1, sc: 1, word: 1, top: 1 }); add({ k: 'ring', x: e.x, y: e.y, d: .4, r0: .1, r1: 1.2, col: [1, .55, .2], add: 1 }); if (!S.seen.hot) { S.seen.hot = 1; save(); shout('手熱了', '貼著鬼群越久餵越多，最多快兩倍。被抓到就會變冷', 3); } break;
       case 'spare': SND.play('bowl'); shake = 14; shout('阿公的碗', '供桌補回三成。他說慢慢來', 2.6); break;
+      case 'wreck': SND.play('stone'); shake = 20; add({ k: 'c_' + e.k, x: e.x, y: e.y, vx: e.x * 3.2 + rnd(-60, 60), vy: -420 + rnd(-80, 40), g: 900, d: 1.6, sc: .9, vr: rnd(-9, 9), top: 1 }); bits('shard', e.x, e.y, 18, 420, { col: [1, .8, .4] }); bits('puff', e.x, e.y, 8, 200, { g: 0, d: .6, sc: .9, al: .6 }); break;
+      case 'suckall': SND.play('suck'); shake = 14; break;
       case 'gulp': { const B = sim.B || { x: 0, y: -100 }, k = 1.5; add({ k: 'g' + e.t, x: e.x, y: e.y, vx: (B.x - e.x) * k, vy: (B.y - e.y) * k, d: 1 / k * 1.35, sc: .55, vr: rnd(-6, 6), top: 1 }); break; }
-      case 'bossin': M().met = 1; save(); SND.play('roar'); SND.play('suck'); shake = 14; SND.song(sim.map + 10); shoutT = 0; shoutQ = []; $('shout').hidden = true; $('cardn').textContent = MAPS[sim.map].boss; $('cardt').hidden = true; $('card').hidden = false; bossCard = 1.8; for (let i = 0; i < 3; i++) add({ k: 'ring', x: e.x, y: e.y, dl: i * .16, d: .9, r0: .2, r1: 4, col: [1, .4, .3], add: 1 }); break;
+      case 'bossin': if (!inRun && !sim.pro) { M().met = 1; save(); } setTimeout(() => VOICE.say('ama_boss'), 900); SND.play('roar'); SND.play('suck'); shake = 14; SND.song(sim.map + 10); shoutT = 0; shoutQ = []; $('shout').hidden = true; $('cardn').textContent = MAPS[sim.map].boss; $('cardt').hidden = true; $('card').hidden = false; bossCard = 1.8; for (let i = 0; i < 3; i++) add({ k: 'ring', x: e.x, y: e.y, dl: i * .16, d: .9, r0: .2, r1: 4, col: [1, .4, .3], add: 1 }); break;
       case 'bossroar': SND.play('roar'); shake = Math.max(shake, 18); add({ k: 'w_roar', x: e.x, y: e.y - 105, vx: 0, vy: -20, d: 1.1, sc: 1.7, word: 1, top: 1 }); for (let i = 0; i < 3; i++) add({ k: 'ring', x: e.x, y: e.y, dl: i * .1, d: .7, r0: .3, r1: 2.6, col: [1, .5, .35], add: 1 }); break;
       case 'turn': SND.play('king'); shake = 20; slowT = .3; add({ k: 'glow', x: e.x, y: e.y, d: 1.4, r0: 2, r1: 9, col: [1, .3, .2], add: 1 }); shoutT = 0; shout('牠生氣了', '招式變快，紅圈變多', 2); break;
-      case 'crack': SND.play('crack'); shake = 16; slowT = .12; add({ k: 'w_crack', x: e.x, y: e.y - 112, vx: 0, vy: -16, d: 1.5, sc: 1.8, word: 1, top: 1 }); for (let i = 0; i < 4; i++) add({ k: 'ring', x: e.x, y: e.y, dl: i * .07, d: .6, r0: .2, r1: 2.4, col: [1, .85, .35], add: 1 }); bits('shard', e.x, e.y, 26, 420, { col: [1, .85, .4], sc: 1.1 }); break;
+      case 'crack': VOICE.say('ama_crack', 9); SND.play('crack'); shake = 16; slowT = .12; add({ k: 'w_crack', x: e.x, y: e.y - 112, vx: 0, vy: -16, d: 1.5, sc: 1.8, word: 1, top: 1 }); for (let i = 0; i < 4; i++) add({ k: 'ring', x: e.x, y: e.y, dl: i * .07, d: .6, r0: .2, r1: 2.4, col: [1, .85, .35], add: 1 }); bits('shard', e.x, e.y, 26, 420, { col: [1, .85, .4], sc: 1.1 }); break;
       case 'up': SND.play('thump'); break;
       case 'slam': SND.play('slam'); shake = Math.max(shake, 11); add({ k: 'disc', x: e.x, y: e.y, d: .3, r0: e.r / 124 * .7, r1: e.r / 124 * 1.06, col: [1, .45, .3], al: .9 }); add({ k: 'ring', x: e.x, y: e.y, d: .4, r0: e.r / 124 * .6, r1: e.r / 124 * 1.4, col: [1, .7, .5], add: 1 }); bits('puff', e.x, e.y, 10, 190, { g: 0, d: .5, sc: .8, col: [.8, .7, .6], al: .6 }); break;
       case 'snap': { SND.play('slam'); shake = Math.max(shake, 7); const z = e.z; for (let i = 0; i < z.L; i += 46) { const x = z.x + Math.cos(z.a) * i, y = z.y + Math.sin(z.a) * i; if (Math.abs(x) < 640 && Math.abs(y) < 640) add({ k: 'burst', x, y, d: .24, r0: .3, r1: z.w / 44, col: [1, .4, .28], al: .55 }); } break; }
@@ -254,11 +256,12 @@
   // ───── 主迴圈
   let prev = 0, paused = false, endT = 0, bossCard = 0, talking = false;
   function frame(t) {
-    requestAnimationFrame(frame); const dt = Math.min(.05, (t - prev) / 1000 || 0); prev = t; if (mode === 'shop' || !sim) return; if (paused || choosing) return; T += dt; if (reading || talking) { draw(dt); hud(); return; }
+    requestAnimationFrame(frame); const dt = Math.min(.05, (t - prev) / 1000 || 0); prev = t; if (mode === 'shop') { T += dt; street(t); return; } if (!sim || mode === 'intro') return; if (paused || choosing) return; T += dt; if (reading || talking) { draw(dt); hud(); return; }
     let slow = 1; if (slowT > 0) { slowT -= dt; slow = .12; } if (mode === 'play' && sim.over) { slow = 0; endT -= dt; if (endT <= 0) { finish(); return; } }
     { const d = dt * slow, n = Math.max(1, Math.ceil(d * 60 - .2)); if (d > 0) for (let i = 0; i < n && !sim.choice; i++) { if (mode === 'title') attract(); sim.step(d / n); } }
     if (mode === 'play' && sim.choice) { choose(); }
-    if (mode === 'play' && sim.over && !endT) { endT = 1.5; $('cardn').textContent = sim.over === 'win' ? '全部餵飽！' : '供桌被吃光了'; $('cardt').hidden = true; $('card').hidden = false; SND.play(sim.over); if (sim.over === 'win') for (let i = 0; i < 3; i++) add({ k: 'ring', x: 0, y: 0, dl: i * .12, d: .8, r0: .1, r1: 5, col: [1, .85, .4], add: 1 }); }
+    if (mode === 'play' && sim.over && sim.pro) { proEnd(); return; }
+    if (mode === 'play' && sim.over && !endT) { VOICE.say(sim.over === 'win' ? 'ama_win' : 'ama_lose'); endT = 1.5; $('cardn').textContent = sim.over === 'win' ? '全部餵飽！' : '供桌被吃光了'; $('cardt').hidden = true; $('card').hidden = false; SND.play(sim.over); if (sim.over === 'win') for (let i = 0; i < 3; i++) add({ k: 'ring', x: 0, y: 0, dl: i * .12, d: .8, r0: .1, r1: 5, col: [1, .85, .4], add: 1 }); }
     events(); draw(dt); if (mode === 'play') { hud(); if (bossCard > 0 && (bossCard -= dt) <= 0) $('card').hidden = true; if (shoutT > 0 && (shoutT -= dt) <= 0) { $('shout').hidden = true; const q = shoutQ.shift(); if (q) shout(...q); } }
   }
   function attract() { // 標題畫面自己玩給你看
@@ -268,7 +271,7 @@
 
   const hc = {}, set = (id, v) => { if (hc[id] !== v) { hc[id] = v; $(id).textContent = v; } };
   function hud() {
-    const s = sim, L = s.left(); set('left', fmt(L)); set('monv', short(M().money + s.earned)); set('tbv', W < 560 ? fmt(Math.ceil(s.table)) : `${Math.ceil(s.table)} / ${s.tableMax}`); $('tbb').style.transform = `scaleX(${s.table / s.tableMax})`; $('prg').style.transform = `scaleX(${L / s.def.n})`; $('hurt').style.opacity = hurt * .7; if (!s.over && bossCard <= 0) $('card').hidden = true; SND.heat(Math.min(1, s.n / 260 + (s.def.king ? .2 : 0)));
+    const s = sim, L = s.left(); set('left', fmt(L)); if (!inRun && !s.pro) set('monv', short(M().money + s.earned)); set('tbv', W < 560 ? fmt(Math.ceil(s.table)) : `${Math.ceil(s.table)} / ${s.tableMax}`); $('tbb').style.transform = `scaleX(${s.table / s.tableMax})`; $('prg').style.transform = `scaleX(${L / s.def.n})`; $('hurt').style.opacity = hurt * .7; if (!s.over && bossCard <= 0) $('card').hidden = true; SND.heat(Math.min(1, s.n / 260 + (s.def.king ? .2 : 0)));
     { const more = s.picks < s.pickN; $('xp').hidden = !more; if (more) { const fed = s.def.n - L, a = s.picks ? s.pickAt(0) : 0, b = s.pickAt(s.picks); $('xpb').style.transform = `scaleX(${Math.max(0, Math.min(1, (fed - a) / (b - a)))})`; set('xpt', `再餵 ${fmt(Math.max(1, Math.ceil(b - fed)))} 隻選絕活`); } }
     { const px = cam.x + s.ptr.x * cam.s, py = cam.y + s.ptr.y * cam.s; $('sk').classList.toggle('fade', s.ptr.on && py > H - 150 && Math.abs(px - W / 2) < 210); }
 { let bi = -1; if (!s.B) for (let i = 0; i < s.n; i++) if (s.type[i] === 5) bi = i; $('boss').hidden = bi < 0; if (bi >= 0) { set('bosn', '鬼將'); $('bosb').style.transform = `scaleX(${Math.max(0, s.hp[bi] / s.mhp[bi])})`; } }
@@ -292,14 +295,14 @@
   $('reroll').onclick = () => { if (!choosing || !sim || sim.rolled) return; sim.rolled = true; sim.choice = sim.offer(); choose(); };
 
   // 橫幅：發現反應、漲潮、有人來了
-  let reading = false, readT = 0; function showBrief(m, i) {
-    const b = brief(m, i), box = $('brows'); if (nightDef(m, i).grab && !nightDef(m, i).big && !S.seen.grab) { S.seen.grab = 1; save(); if (!b.rows.some(q => q[0] === 'z_grab')) b.rows.splice(1, 9, ['z_grab', '有些鬼會撲你', '頭上冒驚嘆號就是要撲過來了，快閃開。閃過牠會頭昏，多餵兩口。被抓到你會暈一下。']); } $('btitle').textContent = nightName(m, i); $('bsub').textContent = `${fmt(sim ? sim.def.n : b.n)} 隻鬼，${b.flip ? '從供桌底下冒出來' : `${b.gates} 個鬼門`}`; box.textContent = ''; for (const [ic, t, x] of [...b.rows, [HEROES[me()].icon, `你是${HEROES[me()].name}`, HEROES[me()].how + '。']]) { const d = el('div'); d.append(ART.iconCanvas(ic, 60)); const q = el('div'); q.append(el('b', '', t), el('p', '', x)); d.append(q); box.append(d); } $('brief').hidden = false; reading = true; $('gl').style.cursor = '';
+  let reading = false, readT = 0; function showBrief(m, i, D, title) {
+    const b = brief(m, i, D), nd = D || nightDef(m, i), box = $('brows'); if (nd.grab && !nd.big && !S.seen.grab) { S.seen.grab = 1; save(); if (!b.rows.some(q => q[0] === 'z_grab')) b.rows.splice(1, 9, ['z_grab', '有些鬼會撲你', '頭上冒驚嘆號就是要撲過來了，快閃開。閃過牠會頭昏，多餵兩口。被抓到你會暈一下。']); } $('btitle').textContent = title || nightName(m, i); $('bsub').textContent = `${fmt(sim ? sim.def.n : b.n)} 隻鬼，${b.flip ? '從供桌底下冒出來' : `${b.gates} 個鬼門`}`; box.textContent = ''; for (const [ic, t, x] of [...b.rows, [HEROES[me()].icon, `你是${HEROES[me()].name}`, HEROES[me()].how + '。']]) { const d = el('div'); d.append(ART.iconCanvas(ic, 60)); const q = el('div'); q.append(el('b', '', t), el('p', '', x)); d.append(q); box.append(d); } $('brief').hidden = false; reading = true; $('gl').style.cursor = '';
   }
-  const startNight = () => { if (!reading) return; reading = false; $('brief').hidden = true; $('gl').style.cursor = 'none'; SND.play('gate'); resync(); }; $('bgo').onclick = startNight; $('brief').onclick = startNight;
+  const startNight = () => { if (!reading) return; reading = false; $('brief').hidden = true; $('gl').style.cursor = 'none'; SND.play('gate'); VOICE.say('ama_start'); resync(); }; $('bgo').onclick = startNight; $('brief').onclick = startNight;
   // 對話：停下來，一句一句點
   let sayQ = null; function say(lines, [icon, name], then, tail) {
     talking = true; if (sim) { sim.hold = false; } drag = null; $('gl').style.cursor = ''; $('shout').hidden = true; shoutT = 0; const old = SND.now; if (old !== 'calm') SND.song('calm'); const p = $('scpic'); p.textContent = ''; p.append(ART.iconCanvas(icon, 132)); $('scname').textContent = name; let i = -1; $('scene').hidden = false; $('scopt').textContent = ''; $('scopt').hidden = true; $('scnext').hidden = false;
-    const next = () => { i++; if (i >= lines.length) { sayQ = null; if (tail) { tail(end); return; } end(); return; } const q = lines[i], n = q[0] === '#', e = $('sctext'); e.textContent = n ? q.slice(1) : q; e.className = n ? 'nar' : ''; e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; SND.play('page'); }, end = () => { $('scene').hidden = true; talking = false; sayQ = null; if (mode === 'play') $('gl').style.cursor = 'none'; if (old !== 'calm' && !(sim && sim.calm)) SND.song(old); resync(); if (then) then(); }; sayQ = next; next();
+    const next = () => { i++; if (i >= lines.length) { sayQ = null; if (tail) { tail(end); return; } end(); return; } const q = lines[i], n = q[0] === '#', e = $('sctext'); e.textContent = n ? q.slice(1) : q; e.className = n ? 'nar' : ''; e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; SND.play('page'); VOICE.line(q); }, end = () => { $('scene').hidden = true; talking = false; sayQ = null; if (mode === 'play') $('gl').style.cursor = 'none'; if (old !== 'calm' && !(sim && sim.calm)) SND.song(old); resync(); if (then) then(); }; sayQ = next; next();
   }
   $('scene').addEventListener('click', e => { if (sayQ && !e.target.closest('#scopt')) sayQ(); });
   function meet() {
@@ -310,27 +313,76 @@
   let shoutT = 0, shoutQ = []; function shout(a, b, t) { if (mode !== 'play') return; if (shoutT > 0) { shoutQ.push([a, b, t]); return; } $('shb').textContent = a; $('shs').textContent = b; const e = $('shout'); e.hidden = true; void e.offsetWidth; e.hidden = false; shoutT = t; }
 
   // ───── 開市／收攤
-  const show = id => { for (const k of ['title', 'hud', 'shop', 'pause', 'end', 'pick', 'map', 'brief', 'scene']) $(k).hidden = k !== id; talking = false; choosing = false; reading = false; };
+  const show = id => { for (const k of ['title', 'hud', 'shop', 'pause', 'end', 'pick', 'map', 'brief', 'scene', 'intro', 'runs']) $(k).hidden = k !== id; talking = false; choosing = false; reading = false; };
   // 到了該談的那一夜，先談完再開市
   function bargain(then) {
     const m = M(), N = m.night; m.deals = m.deals || []; if (N > 9 || (m.dn || 0) >= dealsOwed(N)) { then(); return; } const list = dealOffer(m.deals, m.cards); if (!list.length) { m.dn = dealsOwed(N); then(); return; }
     const end = k => { m.dn = (m.dn || 0) + 1; if (k) { m.deals.push(k); m.cards = dealTake(k, m.cards); } if (m.dn < dealsOwed(N)) m.dn = dealsOwed(N); save(); $('pick').hidden = true; $('pickh2').hidden = true; SND.play(k ? 'win' : 'buy'); then(); };
-    deal('有個鬼想跟你談筆交易', [...list.map(k => { const d = DEALS[k], b = el('button', 'cd dc'); b.append(ART.iconCanvas(d.icon, 64), el('b', '', d.name), el('span', 'up', d.up), el('span', 'dn', d.dn)); b.onclick = () => end(k); return b; })], false); const h = $('pickh2'); h.hidden = false; h.firstChild.textContent = '換了就跟到這張地圖打完，不能反悔。'; h.lastChild.onclick = () => end(null);
+    deal('有個鬼想跟你談筆交易', [...list.map(k => { const d = DEALS[k], b = el('button', 'cd dc'); b.append(ART.iconCanvas(d.icon, 64), el('b', '', d.name), el('span', 'up', d.up), el('span', 'dn', d.dn)); b.onclick = () => end(k); return b; })], false); const h = $('pickh2'); h.hidden = false; h.firstChild.textContent = '換了就跟到這張地圖打完，不能反悔。'; h.lastChild.textContent = '不換，照舊做生意'; h.lastChild.onclick = () => end(null);
   }
   function open() { bargain(open2); }
   function open2() {
-    const m = M(), N = m.night; mode = 'play'; show('hud'); W = innerWidth; H = innerHeight; cam.s = Math.min(W, H) / 600; view = measure(); fx = []; endT = 0; drag = null; for (const k in hc) delete hc[k]; sim = new Sim(m.L, S.map, N, view, m.carts, m.cards, S.perks, me(), { met: m.met, deals: m.deals, keep: keeps(), guest: meets(S.tale[S.map], N), special: N > 0 && N !== 9 && N < 10 && !meets(S.tale[S.map], N) && Math.random() < .42 ? Math.random() < .5 || N < 2 ? 'cat' : 'cop' : '', bless: S.lost >= 2 }); shoutT = 0; shoutQ = []; $('shout').hidden = true; resize(); sim.ptr.on = false; $('gl').style.cursor = 'none'; SND.place(S.map); strip($('have'), sim.cards); chips($('deals'), m.deals || []); $('bossbar').hidden = true; bossCard = 0; talking = false;
-    $('ngt').textContent = nightName(S.map, N); $('cardn').textContent = nightName(S.map, N); $('cardt').hidden = false; S.tried[me()] = (S.tried[me()] || 0) + 1; $('cardt').textContent = sim.def.tip; $('card').hidden = true; if (sim.bless) { S.lost = 0; shout('土地公看不下去了', '今晚多幫你備了菜', 3); } showBrief(S.map, N);
-    const sk = $('sk'); sk.textContent = ''; for (const [k, n, key] of [['cracker', '鞭炮', 1], ['bell', '搖鈴', 2]]) if (sim.st[k]) { const b = el('button'); b.id = 'sk_' + k; b.title = `按 ${key}`; b.append(ART.iconCanvas(k, 38), n, el('i')); b.onclick = () => sim.skill(k) || SND.play('no'); sk.append(b); }
-    if (me() === 'xian') { const b = el('button'); b.id = 'sk_dragon'; b.title = '按空白鍵'; b.append(ART.iconCanvas('dragon', 38), '放龍', el('i')); b.onclick = () => sim.summon() || SND.play('no'); sk.append(b); }
+    const m = M(), N = m.night; inRun = false; stage(() => new Sim(m.L, S.map, N, view, m.carts, m.cards, S.perks, me(), { met: m.met, deals: m.deals, keep: keeps(), guest: meets(S.tale[S.map], N), special: N > 0 && N !== 9 && N < 10 && !meets(S.tale[S.map], N) && Math.random() < .42 ? Math.random() < .5 || N < 2 ? 'cat' : 'cop' : '', bless: S.lost >= 2 }), nightName(S.map, N), m.deals || []);
+    S.tried[me()] = (S.tried[me()] || 0) + 1; if (sim.bless) { S.lost = 0; shout('土地公看不下去了', '今晚多幫你備了菜', 3); } showBrief(S.map, N);
   }
+  // 換到打鬼畫面：正式的夜、通宵場、序章都走這裡
+  function stage(make, title, deals) {
+    mode = 'play'; show('hud'); W = innerWidth; H = innerHeight; cam.s = Math.min(W, H) / 600; view = measure(); fx = []; endT = 0; drag = null; for (const k in hc) delete hc[k]; sim = make(); shoutT = 0; shoutQ = []; $('shout').hidden = true; resize(); sim.ptr.on = false; $('gl').style.cursor = 'none'; SND.song(sim.map); strip($('have'), sim.cards); chips($('deals'), deals); $('bossbar').hidden = true; bossCard = 0; talking = false;
+    $('mon').hidden = inRun || sim.pro; $('pau').textContent = sim.pro ? '跳過' : '暫停'; $('ngt').textContent = title; $('cardn').textContent = title; $('cardt').hidden = false; $('cardt').textContent = sim.def.tip; $('card').hidden = true;
+    const sk = $('sk'); sk.textContent = ''; for (const [k, n, key] of [['cracker', '鞭炮', 1], ['bell', '搖鈴', 2]]) if (sim.st[k]) { const b = el('button'); b.id = 'sk_' + k; b.title = `按 ${key}`; b.append(ART.iconCanvas(k, 38), n, el('i')); b.onclick = () => sim.skill(k) || SND.play('no'); sk.append(b); }
+    if (sim.hero === 'xian') { const b = el('button'); b.id = 'sk_dragon'; b.title = '按空白鍵'; b.append(ART.iconCanvas('dragon', 38), '放龍', el('i')); b.onclick = () => sim.summon() || SND.play('no'); sk.append(b); }
+  }
+
+  // ───── 序章：生意最好的那一晚
+  function prologue() {
+    inRun = false; const L = { rice_d: 6, rice_s: 3, rice_r: 3, tb_h: 6, granny: 2 }; for (const p of ['sa', 'tea', 'cu', 'st', 'ic', 'sq']) { L[p + '_u'] = 1; L[p + '_n'] = 2; L[p + (p === 'ic' ? '_t' : '_d')] = 5; }
+    const h = S.hero; S.hero = 'ama'; stage(() => new Sim(L, 0, 8, view, {}, { scooter: 5, rain: 4, lion: 4 }, {}, 'ama', { def: { m: 0, i: 8, n: 7000, t: 34, hp: 8, gates: 6, mix: [.16, .05, .05, 0], king: 0, sp: 0, big: 1, val: 1, rule: '', flip: false, tip: '', grab: 0 }, pro: true, picks: 0, bossAt: .47, run: true }), '廟埕夜市', []); S.hero = h; shout('生意最好的那一晚', W < 700 ? '手指按著移動，把飯撒到鬼身上' : '移動滑鼠，把飯撒到鬼身上', 4.5);
+  }
+  function proEnd() { if (mode !== 'play') return; S.seen.intro = 1; save(); mode = 'intro'; paused = false; $('gl').style.cursor = ''; document.body.classList.remove('duel', 'calm'); show('intro'); SND.song('calm'); }
+  $('inbtn').onclick = () => { if (S.runs) shop(true); else open(); };
+
+  // ───── 通宵場
+  const runTitle = r => `第 ${r.r + 1} 關`, runOK = () => S.all || S.maps.some(m => m && m.done) || !!S.run;
+  let pickLv = 0; function runHome() {
+    inRun = false; if (mode !== 'shop') shop(true); $('map').hidden = true; $('runs').hidden = false; const ok = runOK(), R = S.run, top = S.all ? 10 : S.lv, box = $('lvs'); pickLv = R ? R.lv : Math.min(pickLv || top, top); box.textContent = '';
+    for (let i = 1; i <= 10; i++) { const b = el('button', (i === pickLv ? 'sel' : '') + (i < S.lv ? ' done' : ''), String(i)); b.disabled = i > top || !!R || !ok; b.setAttribute('aria-label', `第 ${i} 炷香`); b.onclick = () => { pickLv = i; SND.play('buy'); runHome(); }; box.append(b); }
+    const ul = $('lvd'); ul.textContent = ''; for (let i = 0; i < pickLv; i++) ul.append(el('li', '', Run.LEVELS[i])); $('runbest').textContent = !ok ? '打贏廟埕的鬼王，就能進通宵場。' : R ? `進行中：${HEROES[R.hero].name}，${runTitle(R)}，供桌剩 ${Math.round(R.hp * 100)}%。` : S.best[pickLv] ? `這炷香最遠到第 ${Math.min(12, S.best[pickLv])} 關${S.lv > pickLv ? '，已過關' : ''}。` : '這炷香還沒點過。';
+    $('runhero').hidden = !!R || !ok; $('runhero').textContent = `上場：${HEROES[S.hero].name}（換人）`; $('rungo').hidden = !ok; $('rungo').textContent = R ? '繼續這一局' : '點香開始'; $('rundrop').hidden = !R; $('rundrop').textContent = '放棄這一局'; delete $('rundrop').dataset.ok;
+  }
+  $('runhero').onclick = () => { $('runs').hidden = true; deal('誰去通宵？', HK.filter(got).map(k => heroCard(k, () => { S.hero = k; S.trial = null; save(); $('pick').hidden = true; heroUI(); runHome(); })), false); $('cards').classList.add('six'); };
+  $('runx').onclick = () => { $('runs').hidden = true; };
+  $('rundrop').onclick = e => { const b = e.currentTarget; if (b.dataset.ok) { S.run = null; save(); runHome(); } else { b.dataset.ok = 1; b.textContent = '確定放棄？'; } };
+  $('rungo').onclick = () => { SND.start(); if (S.run) { runNext(); return; } S.run = Run.start(pickLv, S.hero); S.run.owe = ['card']; save(); runNext(); };
+  const runFoot = (t, f) => { const h = $('pickh2'); h.hidden = false; h.firstChild.textContent = t; h.lastChild.textContent = f ? f[0] : '先收攤，下次再繼續'; h.lastChild.onclick = f ? f[1] : () => { $('pick').hidden = true; h.hidden = true; inRun = false; shop(true); }; };
+  // 先領完獎勵，再選下一站，然後開打
+  function runNext() {
+    const R = S.run; inRun = true; $('runs').hidden = true; const info = `${runTitle(R)}（共 12 關）　供桌剩 ${Math.round(R.hp * 100)}%`, close = () => { $('pick').hidden = true; $('pickh2').hidden = true; };
+    if (R.owe.length) {
+      const t = R.owe[0], done = () => { R.owe.shift(); R.offer = null; save(); close(); strip($('have2'), R.cards); chips($('deals2'), R.deals); runNext(); }; if (!R.offer) { R.offer = t === 'deal' ? Run.deals(R) : Run.rewards(R, t); save(); } if (!R.offer.length) { done(); return; }
+      if (t === 'deal') { deal('鬼王走了，有個鬼想跟你談筆交易', R.offer.map(k => { const d = DEALS[k], b = el('button', 'cd dc'); b.append(ART.iconCanvas(d.icon, 64), el('b', '', d.name), el('span', 'up', d.up), el('span', 'dn', d.dn)); b.onclick = () => { Run.takeDeal(R, k); SND.play('win'); done(); }; return b; }), false); runFoot(info, ['不換，照舊做生意', () => { SND.play('buy'); done(); }]); return; }
+      deal(R.r || R.fed ? `過關獎勵：${Run.TYPE[t].name}` : '先選一個絕活再出門', R.offer.map(o => o.card ? cardOf(o.card, R.cards, () => { Run.grant(R, o); SND.play('buy'); done(); }) : (() => { const b = el('button', 'cd t1'); b.append(ART.iconCanvas(o.icon, 64), el('b', '', o.name), el('span', '', o.d)); b.onclick = () => { Run.grant(R, o); SND.play('buy'); done(); }; return b; })()), false); runFoot(info); return;
+    }
+    if (!Run.isBoss(R.r) && !R.stop) {
+      if (!R.stops) { R.stops = Run.stops(R); save(); }
+      deal('下一站去哪？', R.stops.map(q => { const T0 = Run.TYPE[q.type], b = el('button', 'cd st' + (q.big ? ' big' : '')); b.style.background = `linear-gradient(170deg,rgb(${ART.THEME[q.m].near.map(v => v * .8 | 0)}),rgb(${ART.THEME[q.m].far}))`; b.append(ART.iconCanvas(q.m ? 'g' + [0, 6, 7, 8, 9][q.m] : 'g0', 64), el('b', '', MAPS[q.m].name), el('span', '', ['沒有特別的規矩', '會漲潮，半邊淹水', '起大霧，看不遠', '鬼門會轉', q.flip ? '反過來，鬼從中間往外逃' : '有牛頭，又大又壯'][q.m])); const g = el('div', 'rw'); g.append(ART.iconCanvas(T0.icon, 34), el('span', '', `過關拿：${T0.name}${q.big ? ' ×2' : ''}`)); b.append(g); if (q.big) b.append(el('i', '', '大場：鬼多四成半')); b.onclick = () => { R.stop = q; R.stops = null; save(); SND.play('gate'); close(); runNext(); }; return b; }), false); runFoot(info); return;
+    }
+    const D = Run.def(R), o = Run.opts(R); stage(() => new Sim(Run.levels(R), D.m, D.big ? 9 : Math.min(8, R.r), view, {}, R.cards, {}, R.hero, o), `${runTitle(R)}　${MAPS[D.m].short}`, R.deals); showBrief(D.m, R.r, D, `${runTitle(R)}　${MAPS[D.m].short}`);
+  }
+  function runFinish(quit) {
+    const R = S.run, s = sim, win = s.over === 'win'; $('gl').style.cursor = ''; document.body.classList.remove('duel', 'calm'); S.fed += s.fed; S.runs++; S.secs += Math.max(0, s.t); if (quit) { inRun = false; save(); shop(true); return; }
+    S.best[R.lv] = Math.max(S.best[R.lv] || 0, R.r + (win ? 2 : 1)); if (win && !Run.pass(R, s)) { save(); mode = 'shop'; show('shop'); shopRun(R); runNext(); return; } if (!win) { R.fed += s.fed; R.secs += s.t; }
+    const up = win && R.lv === S.lv && S.lv < 10; if (win) { S.wins++; S.lv = Math.max(S.lv, Math.min(10, R.lv + 1)); if (R.lv === 10) S.lv = 11; } S.run = null; inRun = false; save(); shop(true); SND.song('calm'); runDone = true; $('end').hidden = false;
+    $('endh').textContent = win ? '撐到天亮了' : `倒在第 ${R.r + 1} 關`; $('endn').textContent = short(R.fed) + ' 隻'; $('endt').textContent = `${HEROES[R.hero].name}，第 ${R.lv} 炷香，營業 ${Math.floor(R.secs / 60)} 分 ${Math.round(R.secs % 60)} 秒。這一局餵飽`; $('endp').textContent = win ? up ? `解鎖第 ${S.lv} 炷香：${Run.LEVELS[S.lv - 1]}。廟口多掛了一盞燈籠。` : '廟口的燈籠都亮著。' : R.deals.length ? `帶著${R.deals.map(k => DEALS[k].name).join('、')}上路。下一局會拿到完全不一樣的東西。` : '下一局會拿到完全不一樣的東西。'; $('more').textContent = win ? '看看夜市' : '再來一局';
+  }
+  let runDone = false; const shopRun = R => { strip($('have2'), R.cards); chips($('deals2'), R.deals); };
   let last = null;
   function finish(quit) {
+    if (sim.pro) { proEnd(); return; } if (inRun) { runFinish(quit); return; }
     const s = sim, m = M(), win = s.over === 'win', earn = Math.floor(s.earned); m.money += earn; S.fed += s.fed; S.runs++; S.secs += Math.max(0, s.t); last = { win, earn, fed: s.fed, quit }; $('gl').style.cursor = '';
     S.lost = win ? 0 : quit ? S.lost : S.lost + 1; if (S.trial) { S.tryn[S.trial] = 1; S.trial = null; } let clear = false; if (S.cats >= 3) S.catin = true; if (win) { m.night++; m.cards = s.cards; if (m.night === 10 && !m.done) { m.done = clear = true; S.owed = Math.min(5, S.owed + 1); if (S.map < 4 && !S.maps[S.map + 1]) S.maps.push(null); } } save(); shop(clear); if (clear) mapEnd();
   }
   function mapEnd() {
-    const n = MAPS[S.map + 1], miss = S.tale.filter(x => x < 3).length; SND.song('calm'); $('end').hidden = false; $('endh').textContent = n ? `${MAPS[S.map].name}打烊` : '天亮了'; $('endn').textContent = short(S.fed) + ' 隻'; $('endt').textContent = n ? '天亮了，滿地都是空碗。到今天為止，你一共餵飽' : miss ? '餓鬼大王吃完那五碗飯，幫你把凳子一張一張疊好才走。你一共餵飽' : '鬼門關上以前，有五個人回頭對你揮手。阿嬤在供桌旁邊，多擺了一副碗筷。你一共餵飽';
+    const n = MAPS[S.map + 1], miss = S.tale.filter(x => x < 3).length; SND.song('calm'); runDone = false; $('end').hidden = false; $('endh').textContent = n ? `${MAPS[S.map].name}打烊` : '天亮了'; $('endn').textContent = short(S.fed) + ' 隻'; $('endt').textContent = n ? '天亮了，滿地都是空碗。到今天為止，你一共餵飽' : miss ? '餓鬼大王吃完那五碗飯，幫你把凳子一張一張疊好才走。你一共餵飽' : '鬼門關上以前，有五個人回頭對你揮手。阿嬤在供桌旁邊，多擺了一副碗筷。你一共餵飽';
     $('endp').textContent = n ? `學一個家傳本事，帶著它去${n.name}重新擺攤。${n.desc}` : miss ? `還有 ${miss} 個人，沒吃到想吃的那一碗。回去每張地圖加開，他們還在等。` : `開市 ${S.runs} 次，營業 ${Math.round(S.secs / 60)} 分鐘。謝謝你把每個人都餵飽。`; $('more').textContent = '選家傳本事';
   }
   // 家傳本事：欠幾個就連續選幾個
@@ -354,33 +406,25 @@
     const k = HK.find(q => got(q) && !S.known.includes(q)); if (!k) return; S.known.push(k); save(); const h = HEROES[k]; SND.play('win'); deal(`新角色解鎖：${h.name}`, [heroCard(k, () => setHero(k), '馬上換他'), heroCard(me(), () => { $('pick').hidden = true; }, `先用${HEROES[me()].name}`)], false); $('cards').classList.add('two');
   }
   $('tohero').onclick = () => heroes();
-  const heroUI = () => { const h = HEROES[me()], b = $('tohero'); b.textContent = ''; b.append(ART.iconCanvas(h.icon, 34), el('span', '', h.name + (S.trial ? '（試玩）' : ''))); for (const id of ['rice_d', 'rice_s', 'rice_r', 'rice_c']) { const e = els[id].e, c = ART.iconCanvas(me() === 'ama' ? 'rice' : h.icon, 42); e.replaceChild(c, e.querySelector('canvas')); } };
+  const heroUI = () => { const h = HEROES[me()], b = $('tohero'); b.textContent = ''; b.append(ART.iconCanvas(h.icon, 34), el('span', '', h.name + (S.trial ? '（試玩）' : ''))); };
 
-  // ───── 升級樹
-  const U1 = 92, els = {}, pos = {}; let sel = null, px = 0, py = 0, pz = 1; const lv = n => M().L[n.id] || 0, can = n => M().money >= costOf(n.id, lv(n), S.map), isOpen = n => openN(n, M().L);
-  for (const n of NODES) { const a = -Math.PI / 2 + n.b * Math.PI * 2 / 9, c = Math.cos(a), s = Math.sin(a); pos[n.id] = [(c * n.r - s * n.s) * U1, (s * n.r + c * n.s) * U1]; }
-  let kx = 1, ky = 1; const at = n => [pos[n.id][0] * kx, pos[n.id][1] * ky];
-  function placeTree() { for (const n of NODES) { const [x, y] = at(n), [a, b] = n.p ? at(NODE[n.p]) : [0, 0], { e, l } = els[n.id]; e.style.left = x + 'px'; e.style.top = y + 'px'; l.setAttribute('x1', a); l.setAttribute('y1', b); l.setAttribute('x2', x); l.setAttribute('y2', y); } }
-  function buildTree() {
-    const pan = $('pan'), ns = 'http://www.w3.org/2000/svg', sv = document.createElementNS(ns, 'svg'); pan.append(sv);
-    for (const n of NODES) {
-      const l = document.createElementNS(ns, 'line'); l.setAttribute('stroke-width', 5); sv.append(l); const e = el('button', 'nd'), t = el('em', '', n.tag), c = el('small'); e.append(ART.iconCanvas(n.icon, 42), t, c); pan.append(e); els[n.id] = { e, c, l }; let kind = 'mouse';
-      e.addEventListener('pointerdown', q => { kind = q.pointerType; }); e.addEventListener('pointerenter', q => { if (q.pointerType === 'mouse') pick(n.id); }); e.addEventListener('focus', () => { if (e.matches(':focus-visible')) pick(n.id); });
-      e.addEventListener('click', q => { if (moved) return; if (q.detail && kind !== 'mouse' && sel !== n.id) pick(n.id); else { pick(n.id); buy(n.id); } });
-    }
-    const m = el('div', 'nd own'); m.style.cssText = 'width:84px;height:84px;margin:-42px 0 0 -42px;border-color:#fff3d6'; m.append(ART.iconCanvas('sign', 60)); pan.append(m);
+  // ───── 街：收攤後看到的夜市，點哪裡就升級哪裡
+  let sel = null, spotsNow = [], stz = 1, stw = 0, sth = 0, stT = 0, popT = 0; const lv = n => M().L[n.id] || 0, can = n => M().money >= costOf(n.id, lv(n), S.map), isOpen = n => openN(n, M().L);
+  const ready = q => q.nodes.some(k => { const n = NODE[k]; return isOpen(n) && lv(n) < n.max && can(n); });
+  function layout() {
+    const w = $('tree').clientWidth, h = $('tree').clientHeight; if (!w || !h) return; spotsNow = STREET.spots(S.map); stz = Math.max(h / STREET.H0, w / STREET.W0); stw = Math.round(STREET.W0 * stz); sth = h; const c = $('stcv'), d = Math.min(2, devicePixelRatio || 1); c.width = Math.round(w * d); c.height = Math.round(h * d); c.style.width = w + 'px'; c.style.height = h + 'px'; $('pan').style.width = stw + 'px';
+    const pan = $('pan'); pan.textContent = ''; for (const q of spotsNow) { const b = el('button', 'sp'); b.dataset.id = q.id; b.style.left = q.x * stz + 'px'; b.style.top = sth - (STREET.H0 - STREET.G0 - 54) * stz + 'px'; b.style.width = Math.max(76, 150 * stz) + 'px'; b.append(el('b', '', q.name), el('span')); b.onclick = () => { if (moved) return; choose1(q.id); }; pan.append(b); } marks();
   }
+  function marks() { for (const b of $('pan').children) { const q = spotsNow.find(x => x.id === b.dataset.id), n = q.nodes.reduce((a, k) => a + (M().L[k] || 0), 0), shut = q.open && !M().L[q.open]; b.className = 'sp' + (sel === q.id ? ' sel' : '') + (ready(q) ? ' can' : '') + (shut ? ' shut' : ''); b.lastChild.textContent = shut ? `開張 ${short(costOf(q.open, 0, S.map))}` : n ? `${n} 級` : '還沒升級'; } }
+  function choose1(id, quiet) { sel = id; if (!quiet) SND.play('page'); const q = spotsNow.find(x => x.id === id), t = $('tree'); if (q) t.scrollTo({ left: q.x * stz - t.clientWidth / 2, behavior: quiet ? 'auto' : 'smooth' }); paint(); }
   function paint() {
-    $('cash').textContent = short(M().money); $('go').textContent = `開市：${nightName(S.map, M().night)}`;
-    for (const n of NODES) { const L = lv(n), { e, c, l } = els[n.id], op = isOpen(n), full = L >= n.max, k = op && !full && can(n); e.className = 'nd' + (!op ? ' lock' : full ? ' maxd' : k ? ' can' : L ? ' own' : '') + (sel === n.id ? ' sel' : ''); e.tabIndex = op ? 0 : -1; e.setAttribute('aria-label', op ? `${n.name}，${L}/${n.max} 級` : '尚未解鎖'); c.textContent = full ? '滿級' : short(costOf(n.id, L, S.map)); l.setAttribute('stroke', L ? '#f6c945' : op ? '#e0705a' : '#8d1a11'); }
-    const n = NODE[sel], b = $('buy'), [h, p] = $('info').children; if (!n || !isOpen(n)) { h.textContent = '想加什麼？'; p.textContent = '亮起來的都買得起。'; b.disabled = true; b.textContent = '買'; return; }
-    const L = lv(n); h.textContent = n.max > 1 ? `${n.name}　${L} / ${n.max} 級` : n.name; p.textContent = n.d; b.disabled = L >= n.max || !can(n); b.textContent = L >= n.max ? '滿級' : `買 ${short(costOf(n.id, L, S.map))}`;
+    $('cash').textContent = short(M().money); $('go').textContent = `開市：${nightName(S.map, M().night)}`; marks(); const q = spotsNow.find(x => x.id === sel), box = $('nodes'), old = box.dataset.id === sel ? box.scrollLeft : 0; box.dataset.id = sel; box.textContent = ''; if (!q) return;
+    for (const k of q.nodes) { const n = NODE[k], L = lv(n), op = isOpen(n), full = L >= n.max, ok = op && !full && can(n), b = el('button', 'nc' + (!op ? ' lock' : full ? ' full' : ok ? ' can' : '')), t = el('div'); const ic = q.id === 'rice' && n.icon === 'rice' && me() !== 'ama' ? HEROES[me()].icon : n.icon; t.append(el('b', '', n.name), el('small', '', op ? n.max > 1 ? `${L} / ${n.max}` : full ? '有了' : '' : '')); b.append(ART.iconCanvas(ic, 38), t, el('span', '', op ? n.d : `先買${NODE[n.p].name}`), el('i', '', !op ? '' : full ? '滿級' : short(costOf(k, L, S.map)))); b.disabled = !op || full; b.onclick = () => buy(k); box.append(b); } box.scrollLeft = old;
   }
-  const pick = id => { if (isOpen(NODE[id])) { sel = id; paint(); } };
-  function buy(id) { const n = NODE[id], L = lv(n); if (!isOpen(n) || L >= n.max || !can(n)) { if (isOpen(n) && L < n.max) SND.play('no'); return; } M().money -= costOf(id, L, S.map); M().L[id] = L + 1; SND.play('buy'); save(); paint(); const e = els[id].e; e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
-  $('buy').onclick = () => sel && buy(sel);
-  function layout() { const r = $('tree').getBoundingClientRect(); if (!r.width) return; const wide = r.width > r.height * 1.35; kx = wide ? Math.min(1.5, r.width / r.height * .8) : 1; ky = wide ? .86 : 1; placeTree(); pz = Math.max(.74, Math.min(1.15, Math.min(r.width / kx, r.height / ky) / (9.1 * U1))); clamp(); }
-  function clamp() { const r = $('tree').getBoundingClientRect(), m = 4.65 * U1 * pz, lx = Math.max(0, m * kx - r.width / 2), ly = Math.max(0, m * ky - r.height / 2); px = Math.max(-lx, Math.min(lx, px)); py = Math.max(-ly, Math.min(ly, py)); $('pan').style.transform = `translate(${px}px,${py}px) scale(${pz})`; }
+  function buy(id) { const n = NODE[id], L = lv(n); if (!isOpen(n) || L >= n.max) return; if (!can(n)) { SND.play('no'); return; } M().money -= costOf(id, L, S.map); M().L[id] = L + 1; SND.play(/_u$|_n$/.test(id) ? 'win' : 'buy'); popT = 1; save(); paint(); }
+  function street(t) {
+    if (!$('map').hidden || !$('runs').hidden && W < 700 || t - stT < 30 || document.hidden) return; stT = t; const c = $('stcv'), x = c.getContext('2d'), d = c.width / Math.max(1, $('tree').clientWidth), ox = -$('tree').scrollLeft * d; c.style.transform = `translateX(${$('tree').scrollLeft}px)`; const z = stz * d, oy = c.height - STREET.H0 * z; x.fillStyle = '#0d2a2d'; x.fillRect(0, 0, c.width, c.height); STREET.draw(x, c.width, c.height, z, Math.round(ox), Math.round(oy), { map: S.map, L: M().L, sel, hero: S.trial || S.hero, tale: S.tale, fed: S.fed, cats: S.cats, lit: Math.min(10, S.lv - 1), spots: spotsNow }, T);
+  }
 
   // ───── 地圖
   function mapView() {
@@ -393,12 +437,13 @@
       if (!lock) { const b = el('button', 'btn', i === S.map ? '繼續擺攤' : '去這裡'); b.onclick = () => { if (i === S.map) shop(); else travel(i); }; q.append(b); if (o && o.done && o.night) { const z = el('button', 'btn dim', '從頭再來'); z.onclick = () => { if (z.dataset.ok) travel(i, true); else { z.dataset.ok = 1; z.textContent = '確定重來？'; } }; q.append(z); } } m.append(a);
     });
   }
-  $('tomap').onclick = mapView; $('mapx').onclick = () => { $('map').hidden = true; };
+  if (window.ResizeObserver) { let h0 = 0; new ResizeObserver(() => { const t = $('tree'); if (mode !== 'shop' || !t.clientHeight || t.clientHeight === h0) return; h0 = t.clientHeight; const x = t.scrollLeft / Math.max(1, stw); layout(); t.scrollLeft = x * stw; }).observe($('tree')); }
+  $('torun').onclick = runHome; $('tointro').onclick = () => { SND.start(); prologue(); }; $('tomap').onclick = mapView; $('mapx').onclick = () => { $('map').hidden = true; };
 
   function shop(quiet) {
     mode = 'shop'; show('shop'); document.body.classList.remove('duel', 'calm'); $('bossbar').hidden = true; SND.heat(0); if (typeof SND.now !== 'number' || SND.now !== S.map) SND.place(S.map); const r = $('res'), l = last, m = M(); strip($('have2'), m.cards); chips($('deals2'), m.deals || []); heroUI(); $('shopt').textContent = !l ? MAPS[S.map].name : l.quit ? '提早收攤' : l.win ? '全部餵飽' : '供桌被吃光';
-    r.textContent = !l ? m.night ? `${nightName(S.map, m.night)}會來 ${fmt(nightDef(S.map, m.night).n)} 隻。` : MAPS[S.map].desc : `餵飽 ${fmt(l.fed)} 隻，賺 ${short(l.earn)} 金紙。${l.win ? '' : '金紙照拿，今晚選的絕活要重選。'}`;
-    if (!sel || lv(NODE[sel]) >= NODE[sel].max || !can(NODE[sel])) { const c = NODES.find(n => isOpen(n) && lv(n) < n.max && can(n)); sel = c ? c.id : sel; } layout(); paint(); if (!quiet) announce();
+    inRun = false; const far = m.night < 9 ? `離${MAPS[S.map].boss}來還有 ${9 - m.night} 夜。` : m.night === 9 ? `${MAPS[S.map].boss}今晚就來。` : ''; r.textContent = !l ? m.night ? `${nightName(S.map, m.night)}會來 ${fmt(nightDef(S.map, m.night).n)} 隻。${far}` : MAPS[S.map].desc : `餵飽 ${fmt(l.fed)} 隻，賺 ${short(l.earn)} 金紙。${l.win ? '' : '金紙照拿，今晚選的絕活要重選。'}${l.win ? far : ''}`;
+    layout(); { const q = spotsNow.find(x => x.id === sel); if (!q || !ready(q)) { let b = null, bc = 1e18; for (const x of spotsNow) for (const k of x.nodes) { const n = NODE[k]; if (isOpen(n) && lv(n) < n.max && can(n)) { const c = costOf(k, lv(n), S.map); if (c < bc) { bc = c; b = x.id; } } } sel = b || (q ? sel : 'rice'); } } choose1(sel, true); $('torun').hidden = !runOK(); if (!quiet) announce();
   }
   function welcome() { if (!gift) { if (S.owed > 0) perks(shop); return; } const n = gift; gift = null; $('hih').textContent = '夜市整頓好了'; $('hip').textContent = `每張地圖現在都從頭擺攤。你通關過 ${n} 張地圖，都算數，先補你 ${n} 個家傳本事，再從${MAPS[S.map].name}第一夜開始。`; $('hi').hidden = false; }
   $('hib').onclick = () => { $('hi').hidden = true; save(); if (S.owed > 0) perks(() => travel(S.map, true)); };
@@ -415,24 +460,24 @@
   const up = e => { if (!drag || e.pointerId !== drag.id) return; drag = null; if (sim) { sim.hold = false; sim.lift(); } };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('contextmenu', e => e.preventDefault());
-  { const t = $('tree'); let g = null; t.addEventListener('pointerdown', e => { g = [e.clientX, e.clientY, px, py]; moved = false; }); addEventListener('pointermove', e => { if (!g) return; const dx = e.clientX - g[0], dy = e.clientY - g[1]; if (Math.hypot(dx, dy) > 8) { moved = true; t.classList.add('drag'); } if (moved) { px = g[2] + dx; py = g[3] + dy; clamp(); } }); const off = () => { g = null; t.classList.remove('drag'); }; addEventListener('pointerup', off); addEventListener('pointercancel', off); t.addEventListener('wheel', e => { e.preventDefault(); pz = Math.max(.55, Math.min(1.5, pz * Math.exp(-e.deltaY * .0012))); clamp(); }, { passive: false }); }
+  { const t = $('tree'); let g = null; t.addEventListener('pointerdown', e => { moved = false; if (e.pointerType === 'mouse') g = [e.clientX, t.scrollLeft]; }); addEventListener('pointermove', e => { if (!g) return; const dx = e.clientX - g[0]; if (Math.abs(dx) > 8) moved = true; if (moved) t.scrollLeft = g[1] - dx; }); const off = () => { g = null; }; addEventListener('pointerup', off); addEventListener('pointercancel', off); t.addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); t.scrollLeft += e.deltaY; } }, { passive: false }); }
   { let n = 0, t0 = 0; document.querySelector('.board').addEventListener('click', () => { const t = performance.now(); n = t - t0 < 700 ? n + 1 : 1; t0 = t; if (n === 7) { S.all = !S.all; save(); $('sub').textContent = S.all ? '測試模式：角色全部解鎖' : '餵飽一萬個餓鬼'; SND.start(); } }); }
   const pause = b => { if (mode !== 'play' || choosing || talking || reading || (b && sim.over)) return; paused = b; $('pause').hidden = !b; $('sure').hidden = true; SND.hush(b); if (!b) resync(); };
   const lab = () => { $('tmus').textContent = '音樂：' + (S.music ? '開' : '關'); $('tsfx').textContent = '音效：' + (S.sfx ? '開' : '關'); }; lab();
   const tog = (k, id) => $(id).onclick = () => { S[k] = !S[k]; SND.on[k] = S[k]; SND.apply(); lab(); save(); }; tog('music', 'tmus'); tog('sfx', 'tsfx');
-  $('start').onclick = () => { SND.start(); if (S.runs) { last = null; shop(!!gift || S.owed > 0); welcome(); } else open(); }; $('go').onclick = () => { SND.start(); open(); };
-  $('pau').onclick = () => pause(true); $('resume').onclick = () => pause(false); $('quit').onclick = () => { pause(false); finish(true); }; 
-  $('wipe').onclick = () => { $('sure').hidden = false; }; $('wipe2').onclick = () => { const { music, sfx } = S; S = { ...fresh(), music, sfx }; sel = null; last = null; save(); pause(false); open(); };
-  $('more').onclick = () => { $('end').hidden = true; SND.place(S.map); perks(() => { if (S.map < 4) travel(S.map + 1); else { shop(); mapView(); } }); }; $('copy').onclick = async () => { const t = `我在《鬼門夜市》餵飽了 ${fmt(S.fed)} 個餓鬼，通關 ${S.maps.filter(m => m && m.done).length} 張地圖。換你來擺攤！`; try { await navigator.clipboard.writeText(t); $('copy').textContent = '複製好了'; } catch { $('endp').textContent = t; } };
-  addEventListener('keydown', e => { if (talking) { if ((e.key === 'Enter' || e.key === ' ') && sayQ) { e.preventDefault(); if (!e.repeat) sayQ(); } return; } if (reading) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); startNight(); } return; } if (mode !== 'play' || e.repeat) return; if (choosing) { const c = sim.choice && sim.choice[+e.key - 1]; if (c) take(c); return; } if (e.key === 'Escape' || e.key === 'p') pause(!paused); else if (!paused && e.key === '1') sim.skill('cracker'); else if (!paused && e.key === '2') sim.skill('bell'); else if (!paused && (e.key === ' ' || e.key === '3')) { e.preventDefault(); sim.summon(); } });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mode === 'play' && !talking && !choosing && !reading) pause(true); else SND.hush(true); } else if (!paused) SND.hush(false); });
+  $('start').onclick = () => { SND.start(); if (S.runs) { last = null; shop(!!gift || S.owed > 0); welcome(); } else if (!S.seen.intro) prologue(); else open(); }; $('go').onclick = () => { SND.start(); open(); };
+  $('pau').onclick = () => { if (sim && sim.pro) proEnd(); else pause(true); }; $('resume').onclick = () => pause(false); $('quit').onclick = () => { pause(false); finish(true); }; 
+  $('wipe').onclick = () => { $('sure').hidden = false; }; $('wipe2').onclick = () => { const { music, sfx } = S; S = { ...fresh(), music, sfx }; inRun = false; sel = null; last = null; save(); pause(false); open(); };
+  $('more').onclick = () => { $('end').hidden = true; SND.place(S.map); if (runDone) { runDone = false; if ($('more').textContent === '再來一局') runHome(); return; } perks(() => { if (S.map < 4) travel(S.map + 1); else { shop(); mapView(); } }); }; $('copy').onclick = async () => { const t = `我在《鬼門夜市》餵飽了 ${fmt(S.fed)} 個餓鬼，通關 ${S.maps.filter(m => m && m.done).length} 張地圖。換你來擺攤！`; try { await navigator.clipboard.writeText(t); $('copy').textContent = '複製好了'; } catch { $('endp').textContent = t; } };
+  addEventListener('keydown', e => { if (talking) { if ((e.key === 'Enter' || e.key === ' ') && sayQ) { e.preventDefault(); if (!e.repeat) sayQ(); } return; } if (reading) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); startNight(); } return; } if (mode !== 'play' || e.repeat) return; if (choosing) { const c = sim.choice && sim.choice[+e.key - 1]; if (c) take(c); return; } if (e.key === 'Escape' || e.key === 'p') { if (sim.pro) proEnd(); else pause(!paused); } else if (!paused && e.key === '1') sim.skill('cracker'); else if (!paused && e.key === '2') sim.skill('bell'); else if (!paused && (e.key === ' ' || e.key === '3')) { e.preventDefault(); sim.summon(); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mode === 'play' && !talking && !choosing && !reading && !sim.pro) pause(true); else SND.hush(true); } else if (!paused) SND.hush(false); });
   let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(resize, 80); });
 
   // ───── 開機：等招牌字型，最多等兩秒半
   async function boot(d) {
     if (d && d.v === 1) S = load(d); if (!gl) return; const text = '鬼門普渡香腸珍奶'; try { await Promise.race([document.fonts.load("900 30px 'Chiron GoRound TC'", text), new Promise(r => setTimeout(r, 2500))]); } catch { }
-    glInit(); buildTree(); resize(); demo(); if (S.runs) { $('start').textContent = `繼續：${nightName(S.map, M().night)}`; } requestAnimationFrame(frame);
+    glInit(); resize(); demo(); if (S.runs) { $('start').textContent = `繼續：${nightName(S.map, M().night)}`; } requestAnimationFrame(frame);
   }
-  window.__g = { say, meet, get talking() { return talking; }, get sim() { return sim; }, get S() { return S; }, set S(v) { S = v; }, open, shop, finish, load, travel, step(n) { for (let i = 0; i < n; i++) { sim.step(1 / 60); } } };
+  window.__g = { say, meet, prologue, runHome, runNext, proEnd, get talking() { return talking; }, get sim() { return sim; }, get S() { return S; }, set S(v) { S = v; }, open, shop, finish, load, travel, step(n) { for (let i = 0; i < n; i++) { sim.step(1 / 60); } } };
   const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(() => S); if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);
 }

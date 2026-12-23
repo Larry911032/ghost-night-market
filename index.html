@@ -7,8 +7,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <style>
 /* 字型：昭源環方 Chiron GoRound TC（SIL OFL 1.1），只留遊戲用到的字 */
-@font-face{font-family:'Chiron GoRound TC';font-weight:500;src:url(font-500.woff2?v=9) format('woff2');font-display:swap}
-@font-face{font-family:'Chiron GoRound TC';font-weight:900;src:url(font-900.woff2?v=9) format('woff2');font-display:swap}
+@font-face{font-family:'Chiron GoRound TC';font-weight:500;src:url(font-500.woff2?v=10) format('woff2');font-display:swap}
+@font-face{font-family:'Chiron GoRound TC';font-weight:900;src:url(font-900.woff2?v=10) format('woff2');font-display:swap}
 /* 夜裡是墨綠廟埕，天亮後是一整面紅招牌 */
 :root{color-scheme:dark;--ink:#15292d;--red:#b3261b;--deep:#85170f;--lit:#e2442f;--gold:#f6c945;--paper:#fff3d6;--jade:#bfeedd;
 --sign:'Chiron GoRound TC','PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif;--body:'Chiron GoRound TC','PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif;
@@ -109,9 +109,9 @@ h1{margin:0;font:900 clamp(72px,11.5vw,150px)/.95 var(--sign);color:#ffe9a6;text
 @media(max-width:640px){#shop footer{flex-wrap:wrap}#info{flex:1 1 55%;min-height:76px}#go{flex:1 1 100%}#shop h2{font-size:23px}#shop .cash{font-size:24px}#res{flex-basis:100%;order:3;font-size:15px}#shop footer .btn{font-size:19px}#shop h2{flex:1 1 100%}#maps article{grid-template-columns:64px minmax(0,1fr)}.act{grid-column:1/-1}#shop header{gap:6px 14px;justify-content:space-between;padding-block:calc(10px + var(--st)) 10px}}
 </style>
 <section id="shop" hidden>
-  <header><h2 id="shopt">收攤算帳</h2><p id="res"></p><div class="have" id="have2"></div><div class="deals" id="deals2" hidden></div><button class="btn alt" id="tohero"></button><button class="btn alt" id="tomap">地圖</button><div class="cash"><small>金紙 </small><span id="cash">0</span></div></header>
-  <div id="tree"><div id="pan"></div></div>
-  <footer><div id="info"><b>想加什麼？</b><p>亮起來的都買得起。</p></div><button class="btn alt" id="buy" disabled>買</button><button class="btn" id="go">開市</button></footer>
+  <header><h2 id="shopt">收攤算帳</h2><p id="res"></p><div class="have" id="have2"></div><div class="deals" id="deals2" hidden></div><button class="btn alt" id="tohero"></button><button class="btn alt" id="torun" hidden>通宵場</button><button class="btn alt" id="tomap">地圖</button><div class="cash"><small>金紙 </small><span id="cash">0</span></div></header>
+  <div id="tree"><canvas id="stcv"></canvas><div id="pan"></div></div>
+  <footer><div id="nodes"></div><button class="btn" id="go">開市</button></footer>
 </section>
 
 <style>
@@ -120,7 +120,11 @@ h1{margin:0;font:900 clamp(72px,11.5vw,150px)/.95 var(--sign);color:#ffe9a6;text
 .modal h2{margin:0;font:900 38px/1.15 var(--sign);color:#ffe9a6}.modal p{margin:0;font-size:17px}.modal .big{font:900 clamp(44px,11vw,68px)/1 var(--sign);color:#fff}
 #sure{display:grid;gap:12px}
 </style>
-<section id="map" hidden><div><h2>去哪裡擺攤</h2><button class="btn alt" id="mapx">關閉</button></div><p id="perk"></p><div id="maps"></div><h3 id="folksh"></h3><div id="folks"></div><h3 id="foundh"></h3><div id="found"></div></section>
+<section id="map" hidden><div><h2>去哪裡擺攤</h2><button class="btn alt" id="mapx">關閉</button></div><p id="perk"></p><div id="maps"></div><h3 id="folksh"></h3><div id="folks"></div><h3 id="foundh"></h3><div id="found"></div><p id="more2"><button class="btn dim" id="tointro">重看開場</button></p></section>
+
+<section class="modal" id="runs" hidden><div><h2>通宵場</h2><p>一局十二關，中間三隻鬼王。從零開始，邊走邊挑，供桌的傷會一路帶著走。</p><div id="lvs"></div><ul id="lvd"></ul><p id="runbest"></p><button class="btn alt" id="runhero"></button><button class="btn" id="rungo"></button><button class="btn dim" id="rundrop"></button><button class="btn dim" id="runx">回夜市</button></div></section>
+
+<section id="intro" hidden><div><p>那天晚上，鬼王一口吃光了整條夜市。</p><p>攤車沒了，供桌空了，只剩一鍋還沒涼的飯。</p><p>隔天，阿嬤把米洗了三遍，又煮了一鍋。</p><h2>離鬼王再來，還有九個晚上</h2><button class="btn" id="inbtn">重新擺攤</button></div></section>
 
 <section class="modal" id="pause" hidden><div><h2>先歇會兒</h2><button class="btn" id="resume">繼續</button><button class="btn dim" id="tmus">音樂：開</button><button class="btn dim" id="tsfx">音效：開</button><button class="btn dim" id="quit">提早收攤（金紙照拿）</button><button class="btn dim" id="wipe">刪除進度重來</button><div id="sure" hidden><p>攤車、升級和金紙都會歸零，確定嗎？</p><button class="btn alt" id="wipe2">確定，全部歸零</button></div></div></section>
 <section class="modal" id="end" hidden><div><h2 id="endh">鬼門關了</h2><p id="endt"></p><div class="big" id="endn">0</div><p id="endp"></p><button class="btn" id="more">繼續</button><button class="btn alt" id="copy">複製戰績給朋友</button></div></section>
@@ -160,13 +164,31 @@ h1{margin:0;font:900 clamp(72px,11.5vw,150px)/.95 var(--sign);color:#ffe9a6;text
 @media(max-width:640px){#scene>div{padding:16px 16px 14px;padding-top:92px}#scpic{left:12px;top:-34px;bottom:auto}#scname{position:absolute;left:156px;top:34px}#sctext{font-size:18px;min-height:4.8em}#scopt{grid-template-columns:minmax(0,1fr)}#scopt button{grid-template-columns:56px minmax(0,1fr);justify-items:start;align-items:center;text-align:left;padding:6px 12px;font-size:16px}}
 #folksh{margin:10px 0 0;font:900 20px/1.2 var(--sign);color:#ffe9a6}#folks{display:grid;grid-template-columns:repeat(auto-fit,minmax(172px,1fr));gap:10px}#folks>div{background:var(--deep);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;align-items:center}#folks .on{background:var(--ink)}#folks b{display:block;font:900 17px/1.2 var(--sign);color:#ffe9a6}#folks span{font-size:14px;line-height:1.4;display:block}#folks .on b{color:var(--jade)}
 </style>
+<style>
+#shop{grid-template-rows:auto minmax(0,1fr) auto;background:#0d2a2d}#tree{background:#0d2a2d;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;cursor:default;scrollbar-width:none}#tree::-webkit-scrollbar{display:none}#stcv{position:absolute;left:0;top:0}#pan{position:relative;left:0;top:0;height:100%}
+.sp{position:absolute;transform:translateX(-50%);display:grid;justify-items:center;gap:1px;background:rgba(21,41,45,.92);border-radius:10px;padding:6px 8px 7px;border:3px solid transparent;line-height:1.25}.sp::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:170px}.sp b{font:900 17px/1.2 var(--sign);color:#ffe9a6;white-space:nowrap}.sp span{font-size:14px;color:#a9c4bf;white-space:nowrap}.sp.can{border-color:rgba(246,201,69,.75)}.sp.can span{color:var(--gold)}.sp.sel{background:var(--red);border-color:var(--gold)}.sp.sel span{color:#ffe3c4}.sp.shut b{color:#8fa5a1}.sp.can::after{content:"";position:absolute;right:-7px;top:-7px;width:14px;height:14px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 3px var(--ink)}
+#shop footer{align-items:stretch;gap:14px}#nodes{flex:1;display:flex;gap:10px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#4a6164 transparent}#go{align-self:center}
+.nc{flex:1 1 0;min-width:158px;max-width:250px;background:#21393e;border-radius:11px;padding:9px 11px;display:grid;grid-template-columns:38px minmax(0,1fr);gap:3px 9px;text-align:left;align-content:start;border:3px solid transparent;position:relative}.nc canvas{grid-row:1}.nc div{align-self:center}.nc b{font:900 16px/1.2 var(--sign);color:var(--paper);display:block}.nc small{font-size:13px;color:#a9c4bf}.nc span{grid-column:1/3;font-size:14px;line-height:1.4;color:#c9d8d4}.nc i{grid-column:1/3;justify-self:start;align-self:end;margin-top:auto;font:900 16px/1 var(--sign);padding:5px 10px;border-radius:6px;background:#33494c;color:#a9bdb9}.nc.can{border-color:var(--gold);background:#2c4a4b}.nc.can i{background:var(--gold);color:#6d130c}.nc.can:hover{background:#38605f}.nc.full i{background:#3f7a6c;color:#fff}.nc.lock{opacity:.5}.nc.lock i{display:none}.nc:disabled{cursor:default}
+@media(max-width:760px){#shop footer{flex-direction:column;flex-wrap:nowrap;gap:9px;padding:10px 12px calc(12px + var(--sb))}#nodes{flex-direction:column;gap:6px;overflow:visible}.nc{min-width:0;max-width:none;flex:none;grid-template-columns:34px minmax(0,1fr) auto;padding:5px 9px;gap:0 9px;border-width:2px}.nc canvas{grid-row:1/3;align-self:center}.nc div{display:flex;gap:8px;align-items:baseline}.nc span{grid-column:2;grid-row:2;font-size:13px;line-height:1.3}.nc i{grid-column:3;grid-row:1/3;align-self:center;margin:0}#go{align-self:stretch;flex:none}#nodes{flex:none}#shop header{padding-block:calc(8px + var(--st)) 8px}.sp{padding:4px 3px}.sp b{font-size:14px}.sp span{font-size:13px}.sp::before{height:110px}}
+#torun{flex:none;font-size:17px;min-height:44px;padding:10px 16px;background:var(--red);color:#ffe9a6;box-shadow:0 5px 0 #560c07}#more2{margin:8px 0 0}#more2 .btn{font-size:16px;min-height:44px}
+#runs>div{width:min(520px,100%);gap:12px}#lvs{display:grid;grid-template-columns:repeat(10,1fr);gap:6px}#lvs button{height:46px;border-radius:8px;background:var(--deep);font:900 18px/1 var(--sign);color:#ffe3c4;border:3px solid transparent}#lvs .done{background:#7d4a08;color:var(--gold)}#lvs .sel{border-color:var(--gold);color:#fff}#lvs button:disabled:not(.sel){opacity:.4}#lvd{margin:0;padding:12px 14px 12px 34px;background:var(--ink);border-radius:10px;text-align:left;font-size:15px;line-height:1.6;max-height:34vh;overflow:auto}#lvd li:last-child{color:var(--gold)}#runbest{font-size:15px}#runs .btn{font-size:19px}
+@media(max-width:480px){#lvs{grid-template-columns:repeat(5,1fr)}}
+.cd.st{color:#fff;border-color:#2c4a4b}.cd.st b{color:#fff}.cd.st span{color:#fff3d6}.cd.st .rw{display:flex;align-items:center;gap:8px;background:rgba(10,24,26,.72);border-radius:9px;padding:5px 12px 5px 8px;margin-top:auto}.cd.st .rw span{color:var(--gold);font-weight:900}.cd.st.big{border-color:var(--gold)}.cd.st>i{margin-top:0;background:var(--gold);color:#6d130c}
+@media(max-width:640px){.cd.st .rw,.cd.st>i{grid-column:2}}
+#intro{position:absolute;inset:0;z-index:5;background:#060f10;display:grid;place-content:center;padding:28px;text-align:center}#intro>div{display:grid;gap:20px;justify-items:center;max-width:640px}#intro p{margin:0;font-size:21px;line-height:1.7;opacity:0;animation:inup .9s forwards}#intro p:nth-of-type(1){animation-delay:.4s}#intro p:nth-of-type(2){animation-delay:2.3s}#intro p:nth-of-type(3){animation-delay:4.4s}#intro h2{margin:14px 0 6px;font:900 clamp(28px,6vw,46px)/1.25 var(--sign);color:#ffe9a6;opacity:0;animation:inup .9s 6.4s forwards;text-wrap:balance}#intro .btn{opacity:0;animation:inup .6s 7.2s forwards}@keyframes inup{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){#intro p,#intro h2,#intro .btn{opacity:1}}
+</style>
 <section id="scene" hidden><div><div id="scpic"></div><div id="scname"></div><p id="sctext"></p><div id="scopt" hidden></div><div id="scnext">點一下繼續</div></div></section>
 
-<script src="sim.js?v=9"></script>
-<script src="boss.js?v=9"></script>
-<script src="story.js?v=9"></script>
-<script src="art.js?v=9"></script>
-<script src="audio.js?v=9"></script>
-<script src="main.js?v=9"></script>
+<script src="sim.js?v=10"></script>
+<script src="run.js?v=10"></script>
+<script src="boss.js?v=10"></script>
+<script src="story.js?v=10"></script>
+<script src="art.js?v=10"></script>
+<script src="street.js?v=10"></script>
+<script src="audio.js?v=10"></script>
+<script>window.VOICE_FILES = {};</script>
+<script src="voice.js?v=10"></script>
+<script src="main.js?v=10"></script>
 </body>
 </html>

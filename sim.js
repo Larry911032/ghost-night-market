@@ -45,17 +45,17 @@
     [4.43, 4.31, 7.89, 12.2, 23.6, 33.8, 96.3, 137.0, 280.0, 260.0],
   ];
   // 這張地圖、今晚要注意什麼
-  function brief(m, i) {
-    const d = nightDef(m, i), o = [], a = (icon, t, x) => o.push([icon, t, x]);
+  function brief(m, i, D) {
+    const d = D || nightDef(m, i), o = [], a = (icon, t, x) => o.push([icon, t, x]);
     if (d.flip) a('r_flip', '今晚反過來', '鬼從供桌底下冒出來，往畫面外逃。每逃掉一隻，供桌就少一道菜。守住四周，別守中間。');
-    else if (d.rule === 'flip') a('r_flip', '這張地圖有兩種夜晚', `今晚照舊，鬼從外面往供桌衝。${nightDef(m, i + 1).flip ? '明晚會反過來，鬼從中間往外逃。' : '有幾夜會反過來，開場會先告訴你。'}`);
+    else if (d.rule === 'flip' && !D) a('r_flip', '這張地圖有兩種夜晚', `今晚照舊，鬼從外面往供桌衝。${nightDef(m, i + 1).flip ? '明晚會反過來，鬼從中間往外逃。' : '有幾夜會反過來，開場會先告訴你。'}`);
     if (d.rule === 'tide') a('r_tide', '會漲潮', '每隔十幾秒，半邊畫面會淹水六秒左右。攤車會逃到乾的那邊，水裡的鬼還會游更快。看到漲潮就去守淹水的那一半。');
     if (d.rule === 'fog') a('r_fog', '起大霧', '只看得到供桌四周和你身邊的鬼。鬼照樣從鬼門出來，所以要輪流去鬼門那幾個方向巡，別只待在一邊。');
     if (d.rule === 'spin') a('r_spin', '鬼門會轉', '鬼門一直繞著場子轉，鬼也斜著繞進來。時間過一半會倒著轉，跟著鬼門移動最省力。');
-    const S = { 6: ['g6', '水鬼', '頭上頂荷葉。變透明就是潛水了，那時餵不到，等牠浮上來。'], 7: ['g7', '魔神仔', '戴紅帽。每三秒往供桌瞬移一段，看到就先餵。'], 8: ['g8', '紙紮人', '要餵兩次。第一次倒下會馬上站起來。'], 9: ['g9', '牛頭', '又大又壯，炸不退也凍不住，一隻能吃掉十四道菜。'] }[MAPS[m].sp]; if (S && i > 0) a(...S);
+    const S = { 6: ['g6', '水鬼', '頭上頂荷葉。變透明就是潛水了，那時餵不到，等牠浮上來。'], 7: ['g7', '魔神仔', '戴紅帽。每三秒往供桌瞬移一段，看到就先餵。'], 8: ['g8', '紙紮人', '要餵兩次。第一次倒下會馬上站起來。'], 9: ['g9', '牛頭', '又大又壯，炸不退也凍不住，一隻能吃掉十四道菜。'] }[MAPS[m].sp]; if (S && (D ? d.sp : i > 0)) a(...S);
     if (d.big) { o.length = 0; a('g5' + m, `${MAPS[m].boss}來了`, ['會用拳頭砸你站的地方，還會張大嘴，把整桌的菜吸過去。', '會掀起水牆，只有缺口過得去。還會用水草纏住供桌，拖進海裡。', '會照著你的位置直直衝過來。讓牠撞上石敢當，牠就昏了。', '會變出好幾個分身。紙做的分身沒有影子，有影子的才是本尊。', '前面四位的王。牠吃了幾千年，從來沒有飽過。'][m]); a('z_red', '紅圈快閃開', '紅圈填滿就會打下來，被打到會暈，手也會變冷。'); a('z_gold', '金圈衝進去', '那是牠的弱點。待在金圈裡把它填滿，牠就露出破綻，這時你親手餵的份量是兩倍半。'); }
     else if (d.king) a('g5' + m, `鬼將 ${d.king} 隻`, '走得很慢，但一口吃掉六十道菜。別讓牠碰到供桌。');
-    if (!m) { if (i === 1) a('g1', '飄飄', '長頭髮，跑得特別快。'); if (i === 2) a('z_grab', '有些鬼會撲你', '頭上冒驚嘆號就是要撲過來了，快閃開。閃過牠會頭昏，多餵兩口。被抓到你會暈一下。'); if (i === 2) a('g2', '大肚鬼', '一隻要吃九份，會吃掉五道菜。'); if (i === 5) a('g4', '撐傘鬼', '紙傘會擋掉前四口，多餵幾下。'); }
+    if (!m && !D) { if (i === 1) a('g1', '飄飄', '長頭髮，跑得特別快。'); if (i === 2) a('z_grab', '有些鬼會撲你', '頭上冒驚嘆號就是要撲過來了，快閃開。閃過牠會頭昏，多餵兩口。被抓到你會暈一下。'); if (i === 2) a('g2', '大肚鬼', '一隻要吃九份，會吃掉五道菜。'); if (i === 5) a('g4', '撐傘鬼', '紙傘會擋掉前四口，多餵幾下。'); }
     if (!o.length) a('g0', `今晚 ${d.n.toLocaleString('en-US')} 隻`, `從 ${d.gates} 個鬼門出來。沒有特別的規矩，顧好供桌就好。`); return { n: d.n, gates: d.gates, flip: !!d.flip, rows: o.slice(0, 3) };
   }
   const defs = {};
@@ -126,8 +126,8 @@
   const homeL = m => ({ [Object.keys(PRE).find(p => PRE[p] === MAPS[m].order[0]) + '_u']: 1 });
 
   const KINDS = ['sausage', 'tea', 'cutlet', 'stinky', 'ice', 'squid'];
-  function derive(L, m = 0, P = {}) {
-    const v = id => L[id] || 0, p = Math.pow, all = 1 + .12 * v('tb_a'), w = k => 1.7 * all * RK[MAPS[m].order.indexOf(k)], n = q => v(q + '_u') ? 1 + v(q + '_n') : 0;
+  function derive(L, m = 0, P = {}, flat = 0) {
+    const v = id => L[id] || 0, p = Math.pow, all = 1 + .12 * v('tb_a'), w = k => 1.7 * all * (flat || RK[MAPS[m].order.indexOf(k)]), n = q => v(q + '_u') ? 1 + v(q + '_n') : 0;
     const st = {
       hp: 20 + 12 * v('tb_h') + (P.table ? 20 : 0), regen: .5 * v('tb_g'), money: (1 + .15 * v('tb_m')) * (P.money ? 1.12 : 1), all,
       rice: { dmg: 2 * p(1.35, v('rice_d')) * all * (P.rice ? 1.15 : 1), rate: 2.4 * (1 + .18 * v('rice_s')), r: 44 * (1 + .13 * v('rice_r')), crit: .08 * v('rice_c') }, granny: v('granny'),
@@ -208,8 +208,8 @@
   for (let i = 0; i < 12; i++) { const a = [0, 6, 3, 9, 1, 7, 4, 10, 2, 8, 5, 11][i] * Math.PI / 6; SLOTS.push([Math.cos(a) * 182, Math.sin(a) * 176]); }
 
   function gateAt(a, view) { const hw = Math.min(view.hw - 40, 720), cx = Math.cos(a), sy = Math.sin(a), hh = sy < 0 ? Math.min(view.hh - (view.top || 60), 720) : Math.min(view.hh - (view.bot || 50), 720), k = Math.min(hw / Math.max(1e-6, Math.abs(cx)), hh / Math.max(1e-6, Math.abs(sy))), x = cx * k, y = sy * k; return { a, x, y, d: Math.hypot(x, y) }; }
-  function gatesFor(map, night, view) {
-    const c = nightDef(map, night).gates, out = [], off = [-.35, 2.6, .5, 1.1, -1.2, .2, .9, .39, .3, .39][Math.min(night, 9)];
+  function gatesFor(map, night, view, d) {
+    const c = (d || nightDef(map, night)).gates, out = [], off = [-.35, 2.6, .5, 1.1, -1.2, .2, .9, .39, .3, .39][Math.min(night, 9)];
     for (let i = 0; i < c; i++) out.push(gateAt(off + i * Math.PI * 2 / c, view));
     return out;
   }
@@ -223,28 +223,28 @@
   class Sim {
     constructor(levels, map, night, view, carts, cards, perks, hero = 'ama', opt = {}) {
       this.rx = {}; this.fires = []; this.cats = []; this.xi = { x: 0, y: -84, vx: 0, vy: 0, q: 0, cd: 0, f: 1 }; this.hold = false; this.stroke = null; this.ink = 780; this.dragon = null; this.bolts = []; this.cat = null; this.cop = null; this.wet = null; this.amaN = 0; this.special = opt.special || ''; this.specialAt = .28 + Math.random() * .3;
-      this.D = {}; for (const k of opt.deals || []) this.D[k] = 1; this.K = opt.keep || {}; this.heat = this.D.glass ? 1 : 0; this.daze = 0; this.safe = 0; this.dz = null; this.zones = []; this.stones = []; this.B = null; this.calm = false; this.own = 1; this.bsp = 0; this.bpx = 0; this.bpy = 70; this.grabCd = 3; this.guard = this.K.head ? 1 : 0; this.spare = this.K.bowl ? 1 : 0; this.tabx = 0; this.taby = 0; this.guest = null; this.guestAt = opt.guest ? .3 : 9; this.burstW = null; this.demo = !!opt.demo; this.bossAt = opt.met ? .3 : .66;
+      this.D = {}; for (const k of opt.deals || []) this.D[k] = 1; this.K = opt.keep || {}; this.heat = this.D.glass ? 1 : 0; this.daze = 0; this.safe = 0; this.dz = null; this.zones = []; this.stones = []; this.B = null; this.calm = false; this.own = 1; this.bsp = 0; this.bpx = 0; this.bpy = 70; this.grabCd = 3; this.guard = this.K.head ? 1 : 0; this.spare = this.K.bowl ? 1 : 0; this.tabx = 0; this.taby = 0; this.guest = null; this.guestAt = opt.guest ? .3 : 9; this.burstW = null; this.demo = !!opt.demo; this.bossAt = opt.bossAt || (opt.met ? .3 : .66);
       this.hero = hero; this.act = 0; this.woks = []; this.lines = []; this.soup = []; this.bike = { x: 0, y: 70, vx: 0, vy: 0, cd: 0, drop: 0 }; this.gold = null; this.goldAt = night > 0 && night < 10 ? .25 + Math.random() * .45 : 9; this.bonus = 0;
-      this.L = levels; this.map = map; this.cards = { ...cards }; this.st = derive(levels, map, perks); this.night = night; this.def = { ...nightDef(map, night) }; this.view = view; this.bargain();
+      this.L = levels; this.map = map; this.cards = { ...cards }; this.st = derive(levels, map, perks, opt.def ? 6 : 0); this.night = night; this.def = { ...(opt.def || nightDef(map, night)) }; this.pro = !!opt.pro; this.tele = opt.tele || 1; this.hitk = opt.hitk || 1; this.ph2 = !!opt.ph2; this.run = !!opt.run; this.thin = !!opt.thin; this.view = view; this.bargain();
       const f = () => new Float32Array(MAX);
       Object.assign(this, { x: f(), y: f(), vx: f(), vy: f(), kx: f(), ky: f(), hp: f(), mhp: f(), spd: f(), stun: f(), lt: f(), lx: f(), ly: f(), lg: new Uint8Array(MAX), slow: f(), flash: f(), ph: f(), burn: f(), burnT: f(), big: new Uint8Array(MAX), type: new Uint8Array(MAX), shield: new Uint8Array(MAX), uid: new Int32Array(MAX) });
       this.n = 0; this.nid = 1;
       this.head = new Int32Array(GN * GN); this.next = new Int32Array(MAX); this.den = new Float32Array(GN * GN);
       this.shots = []; this.lobs = []; this.ev = [];
-      this.gates = gatesFor(map, night, view);
+      this.gates = gatesFor(map, night, view, this.def);
       this.quota = this.def.n; this.t = -2.6; this.kings = this.def.king; this.kingDone = 0;
       this.tableMax = this.st.hp; this.table = this.st.hp; this.earned = 0; this.fed = 0; this.eaten = 0;
       this.ptr = { x: 0, y: 0, on: false }; this.riceCd = 0; this.cd = { cracker: 0, bell: 0 };
       this.hands = []; for (let i = 0; i < this.st.granny; i++) this.hands.push({ x: 60 * (i - 1), y: 60, cd: i * .2 });
-      this.over = null; this.bySrc = {}; this.byType = new Array(10).fill(0); this.booms = []; this.later = []; this.spread = 0; this.scoot = []; this.sedans = []; this.lions = []; this.tick = { parade: 3, rain: 2, pearl: 1.5, lion: 2 }; this.ricen = 0; this.picks = 0; this.pickN = night > 9 ? 0 : night < 1 ? 1 : 2; this.choice = null; this.syncScoot();
+      this.over = null; this.bySrc = {}; this.byType = new Array(10).fill(0); this.booms = []; this.later = []; this.spread = 0; this.scoot = []; this.sedans = []; this.lions = []; this.tick = { parade: 3, rain: 2, pearl: 1.5, lion: 2 }; this.ricen = 0; this.picks = 0; this.pickN = opt.picks != null ? opt.picks : night > 9 ? 0 : night < 1 ? 1 : 2; this.choice = null; this.syncScoot();
       this.setCarts(carts || {}); this.F = this.def.flip ? -1 : 1; this.EX = Math.min(740, view.hw - 14); this.EY0 = -Math.min(740, view.hh - (view.top || 60) * .75); this.EY1 = Math.min(740, view.hh - 24);
-      if (!this.offer().length) this.pickN = 0; if (opt.bless) { this.tableMax = this.table = Math.round(this.table * 1.6); this.bless = true; }
+      if (!this.offer().length) this.pickN = 0; if (opt.table) this.table = Math.max(1, Math.round(this.tableMax * opt.table)); if (opt.bless) { this.tableMax = this.table = Math.round(this.table * 1.6); this.bless = true; }
       if (hero === 'cat') for (let i = 0; i < 7; i++) this.cats.push({ x: Math.cos(i) * 60, y: 70 + Math.sin(i) * 20, vx: 0, vy: 0, cd: i * .03, f: 1 }); this.mixup();
     }
     // 交易與信物，開場時一次算進去
     bargain() {
       const D = this.D, S = this.st, d = this.def, all = k => { for (const q of ['rice', ...KINDS]) S[q].dmg *= k; S.base *= k; };
-      if (this.K.stick) S.rice.dmg *= 1.1; if (this.K.spoon) S.hp += 15; if (D.last) { S.hp = Math.max(8, Math.round(S.hp / 3)); all(1.7); }
+      if (this.K.stick) S.rice.dmg *= 1.1; if (this.K.spoon) S.hp += 15; if (this.thin) S.hp = Math.round(S.hp * .8); if (D.last) { S.hp = Math.max(8, Math.round(S.hp / 3)); all(1.7); }
       if (D.solo) { for (const k of KINDS) S[k].n = 0; S.rice.dmg *= 3; S.rice.r *= 1.3; } if (D.crowd) { d.n = Math.round(d.n * 1.6); d.hp *= .75; S.money *= 2 / 1.2; }
       if (D.dark) S.rice.crit += .3; if (D.one) S.base *= 2.7; this.fog = d.rule === 'fog' || !!D.dark;
     }
@@ -254,7 +254,7 @@
     hurt(t, x, y) {
       if (this.daze > 0 || this.safe > 0 || this.over || this.dragon || this.calm || this.demo) return false; const b = this.who();
       if (this.guard > 0) { this.guard = 0; this.safe = 1.4; this.ev.push({ e: 'guard', x: b.x, y: b.y }); return false; }
-      this.dz = { x: b.x, y: b.y }; this.daze = t; this.safe = t + 1.2; this.hits = (this.hits || 0) + 1; this.stroke = null; if (this.D.glass) { this.table -= this.tableMax * .15; } else this.heat = 0; if (this.B) this.nibble([.085, .095, .11, .1, .11][this.map]); this.ev.push({ e: 'hurt', x: b.x, y: b.y }); return true;
+      this.dz = { x: b.x, y: b.y }; this.daze = t; this.safe = t + 1.2; this.hits = (this.hits || 0) + 1; this.stroke = null; if (this.D.glass) { this.table -= this.tableMax * .15; } else this.heat = 0; if (this.B) this.nibble([.085, .095, .11, .1, .11][this.map] * this.hitk); this.ev.push({ e: 'hurt', x: b.x, y: b.y }); return true;
     }
     // 手熱：貼著鬼群越久越熱，閃過撲擊漲一大截
     warm(dt) {
@@ -312,7 +312,7 @@
     spawn(dt) {
       const D = this.def, f = Math.min(1, this.t / D.t); if (this.t <= 0 || this.calm || this.burstW) return;
       const cum = Math.pow(f, 1.35) + .025 * Math.sin(f * 25) * (1 - f) * f;
-      let want = Math.min(this.quota, Math.round(D.n * cum) - (D.n - this.quota)); if (f >= 1) want = this.quota; if (this.B) { this.trk = this.n < 75 && this.B.t > 3 ? Math.min(20, (this.trk || 0) + dt * 20) : 0; want = Math.min(this.quota, this.trk | 0); this.trk -= Math.max(0, want); }
+      let want = Math.min(this.quota, Math.round(D.n * cum) - (D.n - this.quota)); if (f >= 1) want = this.quota; if (this.B) { this.trk = this.n < 75 && this.B.t > 3 && !this.pro ? Math.min(20, (this.trk || 0) + dt * 20) : 0; want = Math.min(this.quota, this.trk | 0); this.trk -= Math.max(0, want); }
       while (want > 0) {
         const q0 = Math.random() * 6.283, G = D.flip ? { x: Math.cos(q0) * 64, y: Math.sin(q0) * 60 } : this.gates[(Math.random() * this.gates.length) | 0], a = Math.atan2(G.y, G.x), j = (Math.random() - .5) * 60, o = (Math.random() - .5) * 26;
         const x = G.x - Math.sin(a) * j + Math.cos(a) * o, y = G.y + Math.cos(a) * j + Math.sin(a) * o;
