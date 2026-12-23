@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <title>鬼門夜市</title>
-<meta name="claude:search" content="鬼門夜市是一款瀏覽器小遊戲：鬼門開了，成千上萬的餓鬼湧進台灣夜市，玩家撒白飯、擺香腸攤、珍奶攤、臭豆腐攤把鬼餵飽，賺金紙升級，選絕活、把絕活一路升級到變招，走過五張地圖，每張從頭擺攤。暗色街景、紅燈籠、紅色升級畫面。類型是增量塔防，Taiwanese night market ghost incremental tower defense game。">
+<meta name="claude:search" content="鬼門夜市是一款瀏覽器小遊戲：鬼門開了，成千上萬的餓鬼湧進台灣夜市，玩家撒白飯、躲開撲來的鬼、跟五位鬼王對決、擺香腸攤、珍奶攤、臭豆腐攤把鬼餵飽，賺金紙升級，選絕活、把絕活一路升級到變招，走過五張地圖，每張從頭擺攤。暗色街景、紅燈籠、紅色升級畫面。類型是增量塔防，Taiwanese night market ghost incremental tower defense game。">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <style>
 /* 字型：昭源環方 Chiron GoRound TC（SIL OFL 1.1），只留遊戲用到的字 */
-@font-face{font-family:'Chiron GoRound TC';font-weight:500;src:url(font-500.woff2) format('woff2');font-display:swap}
-@font-face{font-family:'Chiron GoRound TC';font-weight:900;src:url(font-900.woff2) format('woff2');font-display:swap}
+@font-face{font-family:'Chiron GoRound TC';font-weight:500;src:url(font-500.woff2?v=9) format('woff2');font-display:swap}
+@font-face{font-family:'Chiron GoRound TC';font-weight:900;src:url(font-900.woff2?v=9) format('woff2');font-display:swap}
 /* 夜裡是墨綠廟埕，天亮後是一整面紅招牌 */
 :root{color-scheme:dark;--ink:#15292d;--red:#b3261b;--deep:#85170f;--lit:#e2442f;--gold:#f6c945;--paper:#fff3d6;--jade:#bfeedd;
 --sign:'Chiron GoRound TC','PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif;--body:'Chiron GoRound TC','PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif;
@@ -71,7 +71,8 @@ h1{margin:0;font:900 clamp(72px,11.5vw,150px)/.95 var(--sign);color:#ffe9a6;text
     <div class="right"><div class="plate" id="mon">金紙 <b id="monv">0</b></div><div class="tools"><button id="pau" aria-label="暫停">暫停</button></div></div>
   </div>
   <div id="shout" hidden><b id="shb"></b><span id="shs"></span></div>
-  <div id="mini"><div class="have" id="have"></div><div id="xp"><span id="xpt"></span><div class="bar"><i id="xpb"></i></div></div><div id="boss" hidden><span id="bosn">鬼王</span><div class="bar"><i id="bosb"></i></div></div></div>
+  <div id="bossbar" hidden><b id="bbn"></b><div class="bar"><i id="bbb"></i></div></div>
+  <div id="mini"><div class="have" id="have"></div><div class="deals" id="deals" hidden></div><div id="xp"><span id="xpt"></span><div class="bar"><i id="xpb"></i></div></div><div id="boss" hidden><span id="bosn">鬼王</span><div class="bar"><i id="bosb"></i></div></div></div>
   <div id="card"><b id="cardn"></b><span id="cardt"></span></div>
   <div id="sk"></div>
 </section>
@@ -108,7 +109,7 @@ h1{margin:0;font:900 clamp(72px,11.5vw,150px)/.95 var(--sign);color:#ffe9a6;text
 @media(max-width:640px){#shop footer{flex-wrap:wrap}#info{flex:1 1 55%;min-height:76px}#go{flex:1 1 100%}#shop h2{font-size:23px}#shop .cash{font-size:24px}#res{flex-basis:100%;order:3;font-size:15px}#shop footer .btn{font-size:19px}#shop h2{flex:1 1 100%}#maps article{grid-template-columns:64px minmax(0,1fr)}.act{grid-column:1/-1}#shop header{gap:6px 14px;justify-content:space-between;padding-block:calc(10px + var(--st)) 10px}}
 </style>
 <section id="shop" hidden>
-  <header><h2 id="shopt">收攤算帳</h2><p id="res"></p><div class="have" id="have2"></div><button class="btn alt" id="tohero"></button><button class="btn alt" id="tomap">地圖</button><div class="cash"><small>金紙 </small><span id="cash">0</span></div></header>
+  <header><h2 id="shopt">收攤算帳</h2><p id="res"></p><div class="have" id="have2"></div><div class="deals" id="deals2" hidden></div><button class="btn alt" id="tohero"></button><button class="btn alt" id="tomap">地圖</button><div class="cash"><small>金紙 </small><span id="cash">0</span></div></header>
   <div id="tree"><div id="pan"></div></div>
   <footer><div id="info"><b>想加什麼？</b><p>亮起來的都買得起。</p></div><button class="btn alt" id="buy" disabled>買</button><button class="btn" id="go">開市</button></footer>
 </section>
@@ -119,7 +120,7 @@ h1{margin:0;font:900 clamp(72px,11.5vw,150px)/.95 var(--sign);color:#ffe9a6;text
 .modal h2{margin:0;font:900 38px/1.15 var(--sign);color:#ffe9a6}.modal p{margin:0;font-size:17px}.modal .big{font:900 clamp(44px,11vw,68px)/1 var(--sign);color:#fff}
 #sure{display:grid;gap:12px}
 </style>
-<section id="map" hidden><div><h2>去哪裡擺攤</h2><button class="btn alt" id="mapx">關閉</button></div><p id="perk"></p><div id="maps"></div><h3 id="foundh"></h3><div id="found"></div></section>
+<section id="map" hidden><div><h2>去哪裡擺攤</h2><button class="btn alt" id="mapx">關閉</button></div><p id="perk"></p><div id="maps"></div><h3 id="folksh"></h3><div id="folks"></div><h3 id="foundh"></h3><div id="found"></div></section>
 
 <section class="modal" id="pause" hidden><div><h2>先歇會兒</h2><button class="btn" id="resume">繼續</button><button class="btn dim" id="tmus">音樂：開</button><button class="btn dim" id="tsfx">音效：開</button><button class="btn dim" id="quit">提早收攤（金紙照拿）</button><button class="btn dim" id="wipe">刪除進度重來</button><div id="sure" hidden><p>攤車、升級和金紙都會歸零，確定嗎？</p><button class="btn alt" id="wipe2">確定，全部歸零</button></div></div></section>
 <section class="modal" id="end" hidden><div><h2 id="endh">鬼門關了</h2><p id="endt"></p><div class="big" id="endn">0</div><p id="endp"></p><button class="btn" id="more">繼續</button><button class="btn alt" id="copy">複製戰績給朋友</button></div></section>
@@ -143,11 +144,29 @@ h1{margin:0;font:900 clamp(72px,11.5vw,150px)/.95 var(--sign);color:#ffe9a6;text
 </style>
 <section id="brief" hidden><div><h2 id="btitle"></h2><p id="bsub"></p><div id="brows"></div><button class="btn" id="bgo">開始</button></div></section>
 
-<section id="pick" hidden><h2 id="pickh">選一個絕活</h2><div id="cards"></div><button class="btn dim" id="reroll">換一批（今晚一次）</button></section>
+<section id="pick" hidden><h2 id="pickh">選一個絕活</h2><div id="pickh2" hidden><p></p><button class="btn dim">不換，照舊做生意</button></div><div id="cards"></div><button class="btn dim" id="reroll">換一批（今晚一次）</button></section>
 
-<script src="sim.js"></script>
-<script src="art.js"></script>
-<script src="audio.js"></script>
-<script src="main.js"></script>
+<style>
+#bossbar{position:absolute;left:50%;transform:translateX(-50%);top:calc(12px + var(--st));width:min(520px,50vw);text-align:center}.duel #cnt{visibility:hidden}.calm #sk{visibility:hidden}.calm #shout{bottom:auto;top:calc(14px + var(--st))}#bossbar b{font:900 22px/1.1 var(--sign);color:#ffe9a6;text-shadow:0 2px 0 var(--ink),0 0 10px #06181a}#bossbar .bar{height:16px;border-radius:8px;border:3px solid var(--ink);background:#33494c;position:relative;margin-top:4px}#bossbar .bar::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:3px;margin-left:-1px;background:var(--ink)}#bossbar.open b{color:var(--gold)}#bossbar.open .bar i{background:var(--gold)}
+@media(max-width:699px){#bossbar{top:calc(102px + var(--st));width:86vw}.duel #mini{display:none}#bossbar b{font-size:19px}#bossbar .bar{height:13px}}
+.deals{display:flex;gap:5px}#mini>.deals{width:auto!important;background:none!important;padding:0!important}.dl{width:34px;height:34px;border-radius:50%;background:var(--deep);border:2px solid #ffb0a0;display:grid;place-items:center}
+#pickh2{display:grid;justify-items:center;gap:12px;order:3}#pickh2 p{margin:0;font-size:16px}#pickh2 .btn{font-size:18px;min-height:46px}
+.cd.dc{background:#26131a;color:var(--paper);border-color:#c4456b}.cd.dc b{color:#ffb0a0}.cd.dc .up{color:#bfeedd}.cd.dc .up::before{content:"得："}.cd.dc .dn{color:#ff9d8a}.cd.dc .dn::before{content:"失："}
+#scene{position:absolute;inset:0;z-index:4;background:linear-gradient(rgba(8,26,28,.25),rgba(8,26,28,.82));display:grid;align-items:end;justify-items:center;padding:16px max(16px,var(--sr)) calc(26px + var(--sb)) max(16px,var(--sl));cursor:pointer}
+#scene>div{width:min(760px,100%);background:var(--ink);border-radius:18px;padding:22px 26px 18px 172px;min-height:176px;position:relative;box-shadow:0 0 0 4px #2c4a4b,0 14px 40px rgba(0,0,0,.5);display:grid;align-content:start;gap:8px}
+#scpic{position:absolute;left:20px;bottom:18px;width:132px;height:132px}#scname{font:900 18px/1.2 var(--sign);color:var(--jade)}#sctext{margin:0;font-size:21px;line-height:1.6;min-height:3.2em;text-wrap:pretty;animation:scin .28s}#sctext.nar{color:#a9c4bf}@keyframes scin{from{opacity:0;transform:translateY(5px)}}
+#scnext{justify-self:end;font-size:14px;color:#8fb0aa}
+#scopt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}#scopt button{background:var(--paper);color:var(--ink);border-radius:12px;padding:10px 8px 12px;display:grid;justify-items:center;gap:6px;font-size:15px;line-height:1.35;align-content:start}#scopt button:hover{background:#ffe9a6}
+@media(max-width:640px){#scene>div{padding:16px 16px 14px;padding-top:92px}#scpic{left:12px;top:-34px;bottom:auto}#scname{position:absolute;left:156px;top:34px}#sctext{font-size:18px;min-height:4.8em}#scopt{grid-template-columns:minmax(0,1fr)}#scopt button{grid-template-columns:56px minmax(0,1fr);justify-items:start;align-items:center;text-align:left;padding:6px 12px;font-size:16px}}
+#folksh{margin:10px 0 0;font:900 20px/1.2 var(--sign);color:#ffe9a6}#folks{display:grid;grid-template-columns:repeat(auto-fit,minmax(172px,1fr));gap:10px}#folks>div{background:var(--deep);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;align-items:center}#folks .on{background:var(--ink)}#folks b{display:block;font:900 17px/1.2 var(--sign);color:#ffe9a6}#folks span{font-size:14px;line-height:1.4;display:block}#folks .on b{color:var(--jade)}
+</style>
+<section id="scene" hidden><div><div id="scpic"></div><div id="scname"></div><p id="sctext"></p><div id="scopt" hidden></div><div id="scnext">點一下繼續</div></div></section>
+
+<script src="sim.js?v=9"></script>
+<script src="boss.js?v=9"></script>
+<script src="story.js?v=9"></script>
+<script src="art.js?v=9"></script>
+<script src="audio.js?v=9"></script>
+<script src="main.js?v=9"></script>
 </body>
 </html>
