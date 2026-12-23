@@ -7,8 +7,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <style>
 /* 字型：昭源環方 Chiron GoRound TC（SIL OFL 1.1），只留遊戲用到的字 */
-@font-face{font-family:'Chiron GoRound TC';font-weight:500;src:url(font-500.woff2?v=10) format('woff2');font-display:swap}
-@font-face{font-family:'Chiron GoRound TC';font-weight:900;src:url(font-900.woff2?v=10) format('woff2');font-display:swap}
+@font-face{font-family:'Chiron GoRound TC';font-weight:500;src:url(font-500.woff2?v=11) format('woff2');font-display:swap}
+@font-face{font-family:'Chiron GoRound TC';font-weight:900;src:url(font-900.woff2?v=11) format('woff2');font-display:swap}
 /* 夜裡是墨綠廟埕，天亮後是一整面紅招牌 */
 :root{color-scheme:dark;--ink:#15292d;--red:#b3261b;--deep:#85170f;--lit:#e2442f;--gold:#f6c945;--paper:#fff3d6;--jade:#bfeedd;
 --sign:'Chiron GoRound TC','PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif;--body:'Chiron GoRound TC','PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif;
@@ -180,15 +180,15 @@ h1{margin:0;font:900 clamp(72px,11.5vw,150px)/.95 var(--sign);color:#ffe9a6;text
 </style>
 <section id="scene" hidden><div><div id="scpic"></div><div id="scname"></div><p id="sctext"></p><div id="scopt" hidden></div><div id="scnext">點一下繼續</div></div></section>
 
-<script src="sim.js?v=10"></script>
-<script src="run.js?v=10"></script>
-<script src="boss.js?v=10"></script>
-<script src="story.js?v=10"></script>
-<script src="art.js?v=10"></script>
-<script src="street.js?v=10"></script>
-<script src="audio.js?v=10"></script>
-<script>window.VOICE_FILES = {};</script>
-<script src="voice.js?v=10"></script>
-<script src="main.js?v=10"></script>
+<script src="sim.js?v=11"></script>
+<script src="run.js?v=11"></script>
+<script src="boss.js?v=11"></script>
+<script src="story.js?v=11"></script>
+<script src="art.js?v=11"></script>
+<script src="street.js?v=11"></script>
+<script src="audio.js?v=11"></script>
+<script>window.VOICE_FILES = Object.fromEntries('ama_start ama_win ama_lose ama_boss ama_crack ama_ouch zhou didi chun tuzi agong1 agong2 king'.split(' ').map(k => [k, `voice/${k}.mp3?v=11`]));</script>
+<script src="voice.js?v=11"></script>
+<script src="main.js?v=11"></script>
 </body>
 </html>

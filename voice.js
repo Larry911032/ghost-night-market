@@ -19,13 +19,15 @@
   const open = () => new Promise((ok, no) => { const q = indexedDB.open('ghost-voice', 1); q.onupgradeneeded = () => q.result.createObjectStore('v'); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
   const run = (mode, fn) => open().then(d => new Promise((ok, no) => { const t = d.transaction('v', mode), r = fn(t.objectStore('v')); t.oncomplete = () => { ok(r && r.result); d.close(); }; t.onerror = () => no(t.error); }));
   const DB = { put: (k, b) => run('readwrite', s => s.put(b, k)), del: k => run('readwrite', s => s.delete(k)), get: k => run('readonly', s => s.get(k)) };
-  const LINE = Object.fromEntries(VO.filter(v => v.line).map(v => [v.line, v.id])), raw = {}, buf = {};
+  const own = {}, LINE = Object.fromEntries(VO.filter(v => v.line).map(v => [v.line, v.id])), raw = {}, buf = {};
   // 先看這台裝置自己錄的，沒有才用正式檔
-  async function load() { for (const v of VO) { try { const b = await DB.get(v.id); if (b) { raw[v.id] = await b.arrayBuffer(); continue; } } catch { } const f = (g.VOICE_FILES || {})[v.id]; if (f) try { raw[v.id] = await (await fetch(f)).arrayBuffer(); } catch { } } }
+  async function load() { for (const v of VO) { try { const b = await DB.get(v.id); if (b) { raw[v.id] = await b.arrayBuffer(); own[v.id] = 1; continue; } } catch { } const f = (g.VOICE_FILES || {})[v.id]; if (f) try { raw[v.id] = await (await fetch(f)).arrayBuffer(); } catch { } } }
+  // 錄音開頭常有一段空白，跳過去才不會慢半拍
+  const lead = b => { const d = b.getChannelData(0), n = Math.min(d.length, b.sampleRate * 2); for (let i = Math.floor(b.sampleRate * .25); i < n; i++) if (Math.abs(d[i]) > .035) return Math.max(0, i / b.sampleRate - .07); return 0; };
   let cur = null; const last = {};
   function say(id, gap = 0) {
     const ac = g.SND && g.SND.ctx; if (!ac || ac.state !== 'running' || !g.SND.on.sfx || !raw[id] && !buf[id]) return false; const now = ac.currentTime; if (gap && now - (last[id] || -99) < gap) return false; last[id] = now;
-    const go = b => { if (cur) try { cur.stop(); } catch { } const s = ac.createBufferSource(), q = ac.createGain(); s.buffer = b; q.gain.value = 1.6; s.connect(q); q.connect(ac.destination); s.start(); cur = s; g.SND.duck(b.duration); s.onended = () => { if (cur === s) cur = null; }; };
+    const go = b => { if (cur) try { cur.stop(); } catch { } const s = ac.createBufferSource(), q = ac.createGain(); s.buffer = b; q.gain.value = own[id] ? 1.6 : 1.15; s.connect(q); q.connect(ac.destination); const at = own[id] ? lead(b) : 0; s.start(0, at); cur = s; g.SND.duck(b.duration - at); s.onended = () => { if (cur === s) cur = null; }; };
     if (buf[id]) go(buf[id]); else ac.decodeAudioData(raw[id].slice(0)).then(b => { buf[id] = b; go(b); }).catch(() => { }); return true;
   }
   g.VOICE = { VO, DB, load, say, line: t => LINE[t] && say(LINE[t]) };
