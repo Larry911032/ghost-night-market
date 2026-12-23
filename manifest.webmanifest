@@ -1,0 +1,17 @@
+{
+  "name": "鬼門夜市",
+  "short_name": "鬼門夜市",
+  "description": "餵飽一萬個餓鬼的台灣夜市割草遊戲",
+  "lang": "zh-Hant",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "background_color": "#0d2a2d",
+  "theme_color": "#0d2a2d",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

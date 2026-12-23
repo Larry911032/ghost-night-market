@@ -6,8 +6,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <style>
-@font-face{font-family:'Chiron GoRound TC';font-weight:500;src:url(font-500.woff2?v=11) format('woff2');font-display:swap}
-@font-face{font-family:'Chiron GoRound TC';font-weight:900;src:url(font-900.woff2?v=11) format('woff2');font-display:swap}
+@font-face{font-family:'Chiron GoRound TC';font-weight:500;src:url(font-500.woff2?v=12) format('woff2');font-display:swap}
+@font-face{font-family:'Chiron GoRound TC';font-weight:900;src:url(font-900.woff2?v=12) format('woff2');font-display:swap}
 :root{color-scheme:dark;--ink:#15292d;--red:#b3261b;--gold:#f6c945;--paper:#fff3d6;--jade:#bfeedd;--f:'Chiron GoRound TC','PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif}
 *{box-sizing:border-box}body{margin:0;background:#0d2a2d;color:var(--paper);font:500 18px/1.6 var(--f);padding:max(20px,env(safe-area-inset-top)) 16px 120px}
 main{max-width:640px;margin:0 auto;display:grid;gap:16px}h1{margin:0;font:900 34px/1.2 var(--f);color:#ffe9a6}p{margin:0}
@@ -25,7 +25,7 @@ footer{position:fixed;left:0;right:0;bottom:0;background:var(--red);padding:12px
 <div id="list" style="display:grid;gap:14px"></div>
 </main>
 <footer><span id="msg"></span><button id="all">把錄音打包下載</button><a href="./">回遊戲</a></footer>
-<script src="voice.js?v=11"></script>
+<script src="voice.js?v=12"></script>
 <script>
 {
   const { VO, DB } = VOICE, list = document.getElementById('list'), msg = document.getElementById('msg'), have = {}; let rec = null, stream = null, player = null;

@@ -5,16 +5,24 @@
 <title>鬼門夜市</title>
 <meta name="claude:search" content="鬼門夜市是一款瀏覽器小遊戲：鬼門開了，成千上萬的餓鬼湧進台灣夜市，玩家撒白飯、躲開撲來的鬼、跟五位鬼王對決、擺香腸攤、珍奶攤、臭豆腐攤把鬼餵飽，賺金紙升級，選絕活、把絕活一路升級到變招，走過五張地圖，每張從頭擺攤。暗色街景、紅燈籠、紅色升級畫面。類型是增量塔防，Taiwanese night market ghost incremental tower defense game。">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="鬼門夜市">
+<meta name="theme-color" content="#0d2a2d">
 <style>
 /* 字型：昭源環方 Chiron GoRound TC（SIL OFL 1.1），只留遊戲用到的字 */
-@font-face{font-family:'Chiron GoRound TC';font-weight:500;src:url(font-500.woff2?v=11) format('woff2');font-display:swap}
-@font-face{font-family:'Chiron GoRound TC';font-weight:900;src:url(font-900.woff2?v=11) format('woff2');font-display:swap}
+@font-face{font-family:'Chiron GoRound TC';font-weight:500;src:url(font-500.woff2?v=12) format('woff2');font-display:swap}
+@font-face{font-family:'Chiron GoRound TC';font-weight:900;src:url(font-900.woff2?v=12) format('woff2');font-display:swap}
 /* 夜裡是墨綠廟埕，天亮後是一整面紅招牌 */
 :root{color-scheme:dark;--ink:#15292d;--red:#b3261b;--deep:#85170f;--lit:#e2442f;--gold:#f6c945;--paper:#fff3d6;--jade:#bfeedd;
 --sign:'Chiron GoRound TC','PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif;--body:'Chiron GoRound TC','PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif;
 --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%}
+html,body{height:100%;-webkit-touch-callout:none}
 body{margin:0;background:#0d2a2d;color:var(--paper);font:500 16px/1.5 var(--body);overflow:hidden;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:3px solid #fff;outline-offset:3px}
@@ -120,7 +128,9 @@ h1{margin:0;font:900 clamp(72px,11.5vw,150px)/.95 var(--sign);color:#ffe9a6;text
 .modal h2{margin:0;font:900 38px/1.15 var(--sign);color:#ffe9a6}.modal p{margin:0;font-size:17px}.modal .big{font:900 clamp(44px,11vw,68px)/1 var(--sign);color:#fff}
 #sure{display:grid;gap:12px}
 </style>
-<section id="map" hidden><div><h2>去哪裡擺攤</h2><button class="btn alt" id="mapx">關閉</button></div><p id="perk"></p><div id="maps"></div><h3 id="folksh"></h3><div id="folks"></div><h3 id="foundh"></h3><div id="found"></div><p id="more2"><button class="btn dim" id="tointro">重看開場</button></p></section>
+<section id="map" hidden><div><h2>去哪裡擺攤</h2><button class="btn alt" id="mapx">關閉</button></div><p id="perk"></p><div id="maps"></div><h3 id="folksh"></h3><div id="folks"></div><h3 id="foundh"></h3><div id="found"></div><p id="more2"><button class="btn dim" id="tointro">重看開場</button> <button class="btn dim" id="toxfer">換手機、搬進度</button></p></section>
+
+<section class="modal" id="xfer" hidden><div><h2 id="xfh">搬進度</h2><p id="xfp"></p><textarea id="xft" rows="3" spellcheck="false" placeholder="把進度碼貼在這裡"></textarea><button class="btn" id="xfa"></button><button class="btn alt" id="xfb"></button><button class="btn dim" id="xfx">關閉</button></div></section>
 
 <section class="modal" id="runs" hidden><div><h2>通宵場</h2><p>一局十二關，中間三隻鬼王。從零開始，邊走邊挑，供桌的傷會一路帶著走。</p><div id="lvs"></div><ul id="lvd"></ul><p id="runbest"></p><button class="btn alt" id="runhero"></button><button class="btn" id="rungo"></button><button class="btn dim" id="rundrop"></button><button class="btn dim" id="runx">回夜市</button></div></section>
 
@@ -171,24 +181,40 @@ h1{margin:0;font:900 clamp(72px,11.5vw,150px)/.95 var(--sign);color:#ffe9a6;text
 .nc{flex:1 1 0;min-width:158px;max-width:250px;background:#21393e;border-radius:11px;padding:9px 11px;display:grid;grid-template-columns:38px minmax(0,1fr);gap:3px 9px;text-align:left;align-content:start;border:3px solid transparent;position:relative}.nc canvas{grid-row:1}.nc div{align-self:center}.nc b{font:900 16px/1.2 var(--sign);color:var(--paper);display:block}.nc small{font-size:13px;color:#a9c4bf}.nc span{grid-column:1/3;font-size:14px;line-height:1.4;color:#c9d8d4}.nc i{grid-column:1/3;justify-self:start;align-self:end;margin-top:auto;font:900 16px/1 var(--sign);padding:5px 10px;border-radius:6px;background:#33494c;color:#a9bdb9}.nc.can{border-color:var(--gold);background:#2c4a4b}.nc.can i{background:var(--gold);color:#6d130c}.nc.can:hover{background:#38605f}.nc.full i{background:#3f7a6c;color:#fff}.nc.lock{opacity:.5}.nc.lock i{display:none}.nc:disabled{cursor:default}
 @media(max-width:760px){#shop footer{flex-direction:column;flex-wrap:nowrap;gap:9px;padding:10px 12px calc(12px + var(--sb))}#nodes{flex-direction:column;gap:6px;overflow:visible}.nc{min-width:0;max-width:none;flex:none;grid-template-columns:34px minmax(0,1fr) auto;padding:5px 9px;gap:0 9px;border-width:2px}.nc canvas{grid-row:1/3;align-self:center}.nc div{display:flex;gap:8px;align-items:baseline}.nc span{grid-column:2;grid-row:2;font-size:13px;line-height:1.3}.nc i{grid-column:3;grid-row:1/3;align-self:center;margin:0}#go{align-self:stretch;flex:none}#nodes{flex:none}#shop header{padding-block:calc(8px + var(--st)) 8px}.sp{padding:4px 3px}.sp b{font-size:14px}.sp span{font-size:13px}.sp::before{height:110px}}
 #torun{flex:none;font-size:17px;min-height:44px;padding:10px 16px;background:var(--red);color:#ffe9a6;box-shadow:0 5px 0 #560c07}#more2{margin:8px 0 0}#more2 .btn{font-size:16px;min-height:44px}
-#runs>div{width:min(520px,100%);gap:12px}#lvs{display:grid;grid-template-columns:repeat(10,1fr);gap:6px}#lvs button{height:46px;border-radius:8px;background:var(--deep);font:900 18px/1 var(--sign);color:#ffe3c4;border:3px solid transparent}#lvs .done{background:#7d4a08;color:var(--gold)}#lvs .sel{border-color:var(--gold);color:#fff}#lvs button:disabled:not(.sel){opacity:.4}#lvd{margin:0;padding:12px 14px 12px 34px;background:var(--ink);border-radius:10px;text-align:left;font-size:15px;line-height:1.6;max-height:34vh;overflow:auto}#lvd li:last-child{color:var(--gold)}#runbest{font-size:15px}#runs .btn{font-size:19px}
+#xfer textarea{width:100%;border-radius:10px;border:0;padding:10px 12px;font:500 16px/1.4 var(--body);background:var(--ink);color:var(--paper);resize:none;user-select:text;-webkit-user-select:text}#xfer .btn{font-size:19px}\n#runs>div{width:min(520px,100%);gap:12px}#lvs{display:grid;grid-template-columns:repeat(10,1fr);gap:6px}#lvs button{height:46px;border-radius:8px;background:var(--deep);font:900 18px/1 var(--sign);color:#ffe3c4;border:3px solid transparent}#lvs .done{background:#7d4a08;color:var(--gold)}#lvs .sel{border-color:var(--gold);color:#fff}#lvs button:disabled:not(.sel){opacity:.4}#lvd{margin:0;padding:12px 14px 12px 34px;background:var(--ink);border-radius:10px;text-align:left;font-size:15px;line-height:1.6;max-height:34vh;overflow:auto}#lvd li:last-child{color:var(--gold)}#runbest{font-size:15px}#runs .btn{font-size:19px}
 @media(max-width:480px){#lvs{grid-template-columns:repeat(5,1fr)}}
 .cd.st{color:#fff;border-color:#2c4a4b}.cd.st b{color:#fff}.cd.st span{color:#fff3d6}.cd.st .rw{display:flex;align-items:center;gap:8px;background:rgba(10,24,26,.72);border-radius:9px;padding:5px 12px 5px 8px;margin-top:auto}.cd.st .rw span{color:var(--gold);font-weight:900}.cd.st.big{border-color:var(--gold)}.cd.st>i{margin-top:0;background:var(--gold);color:#6d130c}
 @media(max-width:640px){.cd.st .rw,.cd.st>i{grid-column:2}}
 #intro{position:absolute;inset:0;z-index:5;background:#060f10;display:grid;place-content:center;padding:28px;text-align:center}#intro>div{display:grid;gap:20px;justify-items:center;max-width:640px}#intro p{margin:0;font-size:21px;line-height:1.7;opacity:0;animation:inup .9s forwards}#intro p:nth-of-type(1){animation-delay:.4s}#intro p:nth-of-type(2){animation-delay:2.3s}#intro p:nth-of-type(3){animation-delay:4.4s}#intro h2{margin:14px 0 6px;font:900 clamp(28px,6vw,46px)/1.25 var(--sign);color:#ffe9a6;opacity:0;animation:inup .9s 6.4s forwards;text-wrap:balance}#intro .btn{opacity:0;animation:inup .6s 7.2s forwards}@keyframes inup{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){#intro p,#intro h2,#intro .btn{opacity:1}}
+@media(max-width:760px) and (orientation:portrait){#shop header{display:grid;grid-template-columns:auto auto auto minmax(0,1fr);gap:6px 7px;align-items:center;justify-items:start;padding:calc(8px + var(--st)) 12px 8px}#shop h2{grid-column:1/4;font-size:22px;white-space:nowrap}#shop .cash{grid-column:4;grid-row:1;justify-self:end;font-size:23px}#shop .cash small{font-size:14px}#have2{grid-column:1/5;grid-row:2;gap:4px}#have2 .hv{width:37px;height:42px}#have2 .hv canvas{width:27px!important;height:27px!important}#have2 .pips i{width:4px;height:4px}#deals2{grid-row:3;grid-column:4;justify-self:end}#tohero{grid-column:1;grid-row:3;font-size:15px;padding:3px 11px 3px 6px}#torun{grid-column:2;grid-row:3;font-size:15px;padding:8px 12px}#tomap{grid-column:3;grid-row:3;font-size:15px;padding:8px 12px}#res{grid-column:1/5;grid-row:4;font-size:14px;line-height:1.35}
+#have2{grid-row:1;grid-column:1/5;display:none}#nodes{max-height:36vh;overflow-y:auto!important}#nodes .lock{display:none}}
+@media(max-height:520px) and (orientation:landscape){
+.modal,#brief,#pick{place-items:safe center;place-content:safe center;padding:10px}
+#shop{grid-template:auto minmax(0,1fr)/minmax(0,1fr) min(320px,42vw)}#shop header{grid-column:1/3;flex-wrap:nowrap;gap:8px;padding:calc(5px + var(--st)) calc(12px + var(--sr)) 8px calc(12px + var(--sl))}#shop h2{flex:none;font-size:20px}#res{font-size:13px;line-height:1.3;max-height:2.6em;overflow:hidden;flex:1 1 0}#have2{display:none}#shop .cash{font-size:21px;white-space:nowrap}#shop .cash small{font-size:13px}#tohero,#torun,#tomap{font-size:15px;min-height:38px;padding:5px 11px}#tohero canvas{width:26px!important;height:26px!important}
+#shop footer{flex-direction:column;flex-wrap:nowrap;gap:7px;padding:8px calc(10px + var(--sr)) calc(8px + var(--sb)) 10px;min-height:0;overflow:hidden}#nodes{flex:1 1 0!important;min-height:0;flex-direction:column;gap:5px;overflow-y:auto;overflow-x:hidden}#nodes .lock{display:none}.nc{min-width:0;max-width:none;flex:none;grid-template-columns:32px minmax(0,1fr) auto;padding:4px 8px;gap:0 8px;border-width:2px}.nc canvas{grid-row:1/3;align-self:center;width:32px!important;height:32px!important}.nc div{display:flex;gap:7px;align-items:baseline}.nc b{font-size:15px}.nc span{grid-column:2;grid-row:2;font-size:12px;line-height:1.3}.nc i{grid-column:3;grid-row:1/3;align-self:center;margin:0;font-size:15px}#go{align-self:stretch;flex:none;font-size:18px;min-height:44px;padding:8px}
+.sp{padding:3px 5px}.sp b{font-size:14px}.sp span{font-size:12px}
+#hud .top{top:calc(6px + var(--st));gap:8px}#cnt{padding:2px 12px 5px;min-width:120px;border-width:2px}#cnt span{font-size:12px}#cnt b{font-size:21px;line-height:1}#cnt .bar{height:5px;margin-top:3px}.plate{padding:4px 10px}.plate b{font-size:17px}#tb{width:150px}#mini{top:calc(52px + var(--st))!important;left:calc(12px + var(--sl))!important;transform:none!important;width:150px!important;justify-items:start!important}#have{gap:4px}#have .hv{width:33px;height:38px}#have .hv canvas{width:24px!important;height:24px!important}#have .pips i{width:4px;height:4px}#hud .right{flex-direction:row-reverse;align-items:flex-start}
+#sk{left:auto;right:calc(12px + var(--sr));bottom:calc(12px + var(--sb));transform:none;flex-direction:column;gap:8px}#sk button{width:70px;font-size:14px;padding:4px}#sk canvas{width:28px!important;height:28px!important}
+#shout{bottom:calc(8px + var(--sb));padding:4px 16px 6px;border-width:3px;max-width:56vw}#shout b{font-size:20px}#shout span{font-size:13px;line-height:1.35;display:block}#bossbar{top:calc(5px + var(--st));width:44vw}#bossbar b{font-size:16px}#bossbar .bar{height:11px;border-width:2px;margin-top:2px}#card b{font-size:48px}
+#brief>div{width:min(740px,94vw);padding:12px 16px 14px;gap:8px}#brief h2{font-size:25px}#bsub{font-size:14px;margin:-4px 0 0}#brows{grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-columns:none}#brows>div{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;align-content:start;padding:8px 10px;gap:3px}#brows canvas{width:36px!important;height:36px!important}#brows b{font-size:15px}#brows p{font-size:12.5px;line-height:1.4}#bgo{min-height:42px;font-size:19px;padding:8px}
+#pick{gap:9px}#pick h2{font-size:25px}#cards{gap:10px}.cd{padding:9px 10px 9px;gap:4px;border-width:4px}.cd>canvas{width:42px!important;height:42px!important}.cd b{font-size:18px}.cd span{font-size:13.5px;line-height:1.35}#reroll,#pickh2 .btn{font-size:15px;min-height:38px;padding:7px 16px}#pickh2{gap:6px}#pickh2 p{font-size:13px}
+.modal>div{padding:14px 20px 16px;gap:8px;width:min(560px,94vw)}.modal h2{font-size:25px}.modal p{font-size:14px}.modal .btn{font-size:17px;min-height:40px;padding:8px}.modal .big{font-size:40px}#lvs button{height:34px;font-size:15px}#lvd{max-height:24vh;font-size:13px;padding:6px 10px 6px 28px;line-height:1.45}
+#scene{padding-bottom:12px}#scene>div{min-height:128px;padding:12px 18px 10px 132px}#scpic{left:14px;bottom:10px;width:106px;height:106px}#scpic canvas{width:106px!important;height:106px!important}#sctext{font-size:18px;min-height:2.4em}#scopt button{grid-template-columns:40px minmax(0,1fr);justify-items:start;align-items:center;text-align:left;padding:5px 8px;font-size:14px}#scopt canvas{width:38px!important;height:38px!important}
+.board{padding:10px 20px 12px}h1{font-size:64px}.board p{font-size:20px}#title>div{gap:12px}#start{font-size:22px;min-height:50px;padding:10px 28px}#title .how{font-size:14px;padding:6px 12px}
+#intro{padding:12px}#intro>div{gap:7px}#intro p{font-size:16px;line-height:1.5}#intro h2{font-size:26px;margin:4px 0}}
 </style>
 <section id="scene" hidden><div><div id="scpic"></div><div id="scname"></div><p id="sctext"></p><div id="scopt" hidden></div><div id="scnext">點一下繼續</div></div></section>
 
-<script src="sim.js?v=11"></script>
-<script src="run.js?v=11"></script>
-<script src="boss.js?v=11"></script>
-<script src="story.js?v=11"></script>
-<script src="art.js?v=11"></script>
-<script src="street.js?v=11"></script>
-<script src="audio.js?v=11"></script>
+<script src="sim.js?v=12"></script>
+<script src="run.js?v=12"></script>
+<script src="boss.js?v=12"></script>
+<script src="story.js?v=12"></script>
+<script src="art.js?v=12"></script>
+<script src="street.js?v=12"></script>
+<script src="audio.js?v=12"></script>
 <script>window.VOICE_FILES = Object.fromEntries('ama_start ama_win ama_lose ama_boss ama_crack ama_ouch zhou didi chun tuzi agong1 agong2 king'.split(' ').map(k => [k, `voice/${k}.mp3?v=11`]));</script>
-<script src="voice.js?v=11"></script>
-<script src="main.js?v=11"></script>
+<script src="voice.js?v=12"></script>
+<script src="main.js?v=12"></script>
 </body>
 </html>

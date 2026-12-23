@@ -22,9 +22,9 @@
   // ───── 鏡頭
   const gl = $('gl').getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false }), cam = { x: 0, y: 0, s: 1 }; let W = 0, H = 0, D = 1, mode = 'title', sim = null, view = {};
   if (!gl) { $('sub').textContent = '這個瀏覽器不支援 WebGL2，換 Chrome、Safari 或 Edge 試試'; $('start').hidden = true; }
-  const measure = () => ({ hw: W / 2 / cam.s, hh: H / 2 / cam.s, top: (W < 560 ? 150 : 96) / cam.s, bot: ((inRun && S.run ? S.run.L : M().L).cr_u ? 120 : 50) / cam.s });
+  const measure = () => ({ hw: W / 2 / cam.s, hh: H / 2 / cam.s, top: (H < 520 && W > H ? 46 : W < 560 ? 150 : 96) / cam.s, bot: (H < 520 && W > H ? 14 : (inRun && S.run ? S.run.L : M().L).cr_u ? 120 : 50) / cam.s });
   function resize() {
-    W = innerWidth; H = innerHeight; D = Math.min(2, devicePixelRatio || 1); cam.s = Math.min(W, H) / 2 / 300; cam.x = W / 2; cam.y = H / 2 + (W < 560 ? 14 : 18);
+    W = innerWidth; H = innerHeight; D = Math.min(2, devicePixelRatio || 1); cam.s = Math.min(W, H) / 2 / 300; cam.x = W / 2; cam.y = H / 2 + (W < 560 ? 14 : H < 520 ? 10 : 18);
     if (mode === 'title') { if (W > H) cam.x = W * .7; else { cam.y = H * .57; } }
     const c = $('gl'); c.width = W * D; c.height = H * D; ART.ground($('bg'), W, H, D, cam, sim ? sim.map : 0); view = measure(); if (mode === 'shop') layout();
   }
@@ -273,7 +273,7 @@
   function hud() {
     const s = sim, L = s.left(); set('left', fmt(L)); if (!inRun && !s.pro) set('monv', short(M().money + s.earned)); set('tbv', W < 560 ? fmt(Math.ceil(s.table)) : `${Math.ceil(s.table)} / ${s.tableMax}`); $('tbb').style.transform = `scaleX(${s.table / s.tableMax})`; $('prg').style.transform = `scaleX(${L / s.def.n})`; $('hurt').style.opacity = hurt * .7; if (!s.over && bossCard <= 0) $('card').hidden = true; SND.heat(Math.min(1, s.n / 260 + (s.def.king ? .2 : 0)));
     { const more = s.picks < s.pickN; $('xp').hidden = !more; if (more) { const fed = s.def.n - L, a = s.picks ? s.pickAt(0) : 0, b = s.pickAt(s.picks); $('xpb').style.transform = `scaleX(${Math.max(0, Math.min(1, (fed - a) / (b - a)))})`; set('xpt', `再餵 ${fmt(Math.max(1, Math.ceil(b - fed)))} 隻選絕活`); } }
-    { const px = cam.x + s.ptr.x * cam.s, py = cam.y + s.ptr.y * cam.s; $('sk').classList.toggle('fade', s.ptr.on && py > H - 150 && Math.abs(px - W / 2) < 210); }
+    { const px = cam.x + s.ptr.x * cam.s, py = cam.y + s.ptr.y * cam.s; $('sk').classList.toggle('fade', s.ptr.on && (H < 520 && W > H ? px > W - 130 && py > H - 190 : py > H - 150 && Math.abs(px - W / 2) < 210)); }
 { let bi = -1; if (!s.B) for (let i = 0; i < s.n; i++) if (s.type[i] === 5) bi = i; $('boss').hidden = bi < 0; if (bi >= 0) { set('bosn', '鬼將'); $('bosb').style.transform = `scaleX(${Math.max(0, s.hp[bi] / s.mhp[bi])})`; } }
     document.body.classList.toggle('duel', !!s.B); document.body.classList.toggle('calm', s.calm); $('bossbar').hidden = !s.B || s.calm; if (s.B && !s.calm) { const B = s.B; set('bbn', B.open > 0 ? '破綻！靠近牠狂餵' : MAPS[s.map].boss); $('bbb').style.transform = `scaleX(${Math.max(0, B.hp)})`; $('bossbar').classList.toggle('open', B.open > 0); }
     { const b = $('sk_dragon'); if (b) { const q = s.dragon ? 0 : s.xi.q; b.lastChild.style.transform = `scaleY(${1 - q})`; b.classList.toggle('cool', q < 1); b.classList.toggle('hot', q >= 1); } }
@@ -329,8 +329,8 @@
   function stage(make, title, deals) {
     mode = 'play'; show('hud'); W = innerWidth; H = innerHeight; cam.s = Math.min(W, H) / 600; view = measure(); fx = []; endT = 0; drag = null; for (const k in hc) delete hc[k]; sim = make(); shoutT = 0; shoutQ = []; $('shout').hidden = true; resize(); sim.ptr.on = false; $('gl').style.cursor = 'none'; SND.song(sim.map); strip($('have'), sim.cards); chips($('deals'), deals); $('bossbar').hidden = true; bossCard = 0; talking = false;
     $('mon').hidden = inRun || sim.pro; $('pau').textContent = sim.pro ? '跳過' : '暫停'; $('ngt').textContent = title; $('cardn').textContent = title; $('cardt').hidden = false; $('cardt').textContent = sim.def.tip; $('card').hidden = true;
-    const sk = $('sk'); sk.textContent = ''; for (const [k, n, key] of [['cracker', '鞭炮', 1], ['bell', '搖鈴', 2]]) if (sim.st[k]) { const b = el('button'); b.id = 'sk_' + k; b.title = `按 ${key}`; b.append(ART.iconCanvas(k, 38), n, el('i')); b.onclick = () => sim.skill(k) || SND.play('no'); sk.append(b); }
-    if (sim.hero === 'xian') { const b = el('button'); b.id = 'sk_dragon'; b.title = '按空白鍵'; b.append(ART.iconCanvas('dragon', 38), '放龍', el('i')); b.onclick = () => sim.summon() || SND.play('no'); sk.append(b); }
+    const sk = $('sk'); sk.textContent = ''; for (const [k, n, key] of [['cracker', '鞭炮', 1], ['bell', '搖鈴', 2]]) if (sim.st[k]) { const b = el('button'); b.id = 'sk_' + k; b.title = `按 ${key}`; b.append(ART.iconCanvas(k, 38), n, el('i')); b.onpointerdown = e => { e.preventDefault(); if (live() && !reading) sim.skill(k) || SND.play('no'); }; sk.append(b); }
+    if (sim.hero === 'xian') { const b = el('button'); b.id = 'sk_dragon'; b.title = '按空白鍵'; b.append(ART.iconCanvas('dragon', 38), '放龍', el('i')); b.onpointerdown = e => { e.preventDefault(); if (live() && !reading) sim.summon() || SND.play('no'); }; sk.append(b); }
   }
 
   // ───── 序章：生意最好的那一晚
@@ -412,8 +412,8 @@
   let sel = null, spotsNow = [], stz = 1, stw = 0, sth = 0, stT = 0, popT = 0; const lv = n => M().L[n.id] || 0, can = n => M().money >= costOf(n.id, lv(n), S.map), isOpen = n => openN(n, M().L);
   const ready = q => q.nodes.some(k => { const n = NODE[k]; return isOpen(n) && lv(n) < n.max && can(n); });
   function layout() {
-    const w = $('tree').clientWidth, h = $('tree').clientHeight; if (!w || !h) return; spotsNow = STREET.spots(S.map); stz = Math.max(h / STREET.H0, w / STREET.W0); stw = Math.round(STREET.W0 * stz); sth = h; const c = $('stcv'), d = Math.min(2, devicePixelRatio || 1); c.width = Math.round(w * d); c.height = Math.round(h * d); c.style.width = w + 'px'; c.style.height = h + 'px'; $('pan').style.width = stw + 'px';
-    const pan = $('pan'); pan.textContent = ''; for (const q of spotsNow) { const b = el('button', 'sp'); b.dataset.id = q.id; b.style.left = q.x * stz + 'px'; b.style.top = sth - (STREET.H0 - STREET.G0 - 54) * stz + 'px'; b.style.width = Math.max(76, 150 * stz) + 'px'; b.append(el('b', '', q.name), el('span')); b.onclick = () => { if (moved) return; choose1(q.id); }; pan.append(b); } marks();
+    const w = $('tree').clientWidth, h = $('tree').clientHeight; if (!w || !h) return; spotsNow = STREET.spots(S.map); stz = Math.max(h / STREET.H0, w / STREET.W0, W < 700 ? .58 : 0); stw = Math.round(STREET.W0 * stz); sth = h; const c = $('stcv'), d = Math.min(2, devicePixelRatio || 1); c.width = Math.round(w * d); c.height = Math.round(h * d); c.style.width = w + 'px'; c.style.height = h + 'px'; $('pan').style.width = stw + 'px';
+    const pan = $('pan'); pan.textContent = ''; for (const q of spotsNow) { const b = el('button', 'sp'); b.dataset.id = q.id; b.style.left = q.x * stz + 'px'; b.style.top = Math.min(sth - (STREET.H0 - STREET.G0 - 54) * stz, sth - 54) + 'px'; b.style.width = Math.max(76, 150 * stz) + 'px'; b.append(el('b', '', q.name), el('span')); b.onclick = () => { if (moved) return; choose1(q.id); }; pan.append(b); } marks();
   }
   function marks() { for (const b of $('pan').children) { const q = spotsNow.find(x => x.id === b.dataset.id), n = q.nodes.reduce((a, k) => a + (M().L[k] || 0), 0), shut = q.open && !M().L[q.open]; b.className = 'sp' + (sel === q.id ? ' sel' : '') + (ready(q) ? ' can' : '') + (shut ? ' shut' : ''); b.lastChild.textContent = shut ? `開張 ${short(costOf(q.open, 0, S.map))}` : n ? `${n} 級` : '還沒升級'; } }
   function choose1(id, quiet) { sel = id; if (!quiet) SND.play('page'); const q = spotsNow.find(x => x.id === id), t = $('tree'); if (q) t.scrollTo({ left: q.x * stz - t.clientWidth / 2, behavior: quiet ? 'auto' : 'smooth' }); paint(); }
@@ -462,6 +462,20 @@
   cv.addEventListener('contextmenu', e => e.preventDefault());
   { const t = $('tree'); let g = null; t.addEventListener('pointerdown', e => { moved = false; if (e.pointerType === 'mouse') g = [e.clientX, t.scrollLeft]; }); addEventListener('pointermove', e => { if (!g) return; const dx = e.clientX - g[0]; if (Math.abs(dx) > 8) moved = true; if (moved) t.scrollLeft = g[1] - dx; }); const off = () => { g = null; }; addEventListener('pointerup', off); addEventListener('pointercancel', off); t.addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); t.scrollLeft += e.deltaY; } }, { passive: false }); }
   { let n = 0, t0 = 0; document.querySelector('.board').addEventListener('click', () => { const t = performance.now(); n = t - t0 < 700 ? n + 1 : 1; t0 = t; if (n === 7) { S.all = !S.all; save(); $('sub').textContent = S.all ? '測試模式：角色全部解鎖' : '餵飽一萬個餓鬼'; SND.start(); } }); }
+  // 搬進度：整份存檔壓成一串文字，複製成連結或進度碼
+  const pack = async o => { const b = new Uint8Array(await new Response(new Blob([JSON.stringify(o)]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()); let t = ''; for (const x of b) t += String.fromCharCode(x); return btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  const unpack = async t => { const q = t.trim().replace(/^[^]*#s=/, '').replace(/\s/g, ''), b = Uint8Array.from(atob(q.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), o = JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()); if (!o || o.v !== 1 || !Array.isArray(o.maps)) throw 0; return o; };
+  const where = o => { const m = o.maps[o.map] || {}; return `${MAPS[o.map].name}第 ${(m.night || 0) + 1} 夜，餵飽 ${short(o.fed || 0)} 隻`; };
+  function xfer(o) {
+    const h = $('xfh'), p = $('xfp'), t = $('xft'), a = $('xfa'), b = $('xfb'); $('xfer').hidden = false; $('xfx').hidden = false; t.value = ''; b.hidden = false;
+    if (o) { h.textContent = '收到一份進度'; p.textContent = `這份進度在${where(o)}。${S.runs ? `這台現在在${where(S)}，放進來會蓋掉。` : ''}`; t.hidden = true; a.textContent = '放進這台'; b.hidden = true; a.onclick = () => { S = load(o); save(); history.replaceState(null, '', location.pathname); location.reload(); }; return; }
+    h.textContent = '搬進度'; p.textContent = '在舊的那台按「複製進度碼」，傳給自己。在新的這台把整串貼進來，再按「放進這台」。'; t.hidden = false; a.textContent = '複製進度碼'; b.textContent = '放進這台';
+    a.onclick = async () => { const c = `${/github\.io$/.test(location.hostname) ? location.origin + location.pathname : ''}#s=${await pack(S)}`; try { await navigator.clipboard.writeText(c); a.textContent = '複製好了，貼到 LINE 傳給自己'; } catch { t.value = c; t.select(); p.textContent = '沒辦法自動複製，請長按下面這串，全選後複製。'; } };
+    b.onclick = async () => { try { xfer(await unpack(t.value)); } catch { p.textContent = '這串看起來不完整，請從頭到尾整串複製再貼一次。'; SND.play('no'); } };
+  }
+  $('toxfer').onclick = () => xfer(); $('xfx').onclick = () => { $('xfer').hidden = true; if (location.hash) history.replaceState(null, '', location.pathname); };
+  if (/^#s=/.test(location.hash)) unpack(location.hash).then(xfer).catch(() => { });
+  if ('serviceWorker' in navigator && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => { });
   const pause = b => { if (mode !== 'play' || choosing || talking || reading || (b && sim.over)) return; paused = b; $('pause').hidden = !b; $('sure').hidden = true; SND.hush(b); if (!b) resync(); };
   const lab = () => { $('tmus').textContent = '音樂：' + (S.music ? '開' : '關'); $('tsfx').textContent = '音效：' + (S.sfx ? '開' : '關'); }; lab();
   const tog = (k, id) => $(id).onclick = () => { S[k] = !S[k]; SND.on[k] = S[k]; SND.apply(); lab(); save(); }; tog('music', 'tmus'); tog('sfx', 'tsfx');
